@@ -2,7 +2,7 @@
 
 Decide what fits next quarter. Schedule features, spot overloaded quarters and compare impact against effort.
 
-**[Open the planner](https://ugur10.github.io/product-roadmap-planner/)** · [Mobile view](docs/mobile.png) · [Checks](https://github.com/ugur10/product-roadmap-planner/actions/workflows/planner.yml)
+**[Open the planner](https://ugur10.github.io/product-roadmap-planner/)** · [Download ZIP](https://github.com/ugur10/product-roadmap-planner/releases/download/offline-1.0.0/Product-Roadmap-Planner.zip) · [Mobile view](docs/mobile.png) · [Checks](https://github.com/ugur10/product-roadmap-planner/actions/workflows/planner.yml)
 
 ![A working roadmap showing the backlog, three quarters and a suggested move to stay within capacity](docs/roadmap.png)
 
@@ -13,7 +13,11 @@ Decide what fits next quarter. Schedule features, spot overloaded quarters and c
 3. Review the capacity bars. When a planned feature can move to a later quarter without overloading it, the planner offers a move you can undo.
 4. Use **List** for every date, **Priorities** to compare impact and effort, and **Progress** to review ownership, shipped work and overdue items.
 
-Capacity includes all scheduled estimates, even shipped or filtered work. It measures the whole quarter, not hours remaining from today. The ranking uses twice the impact rating minus the effort rating, both on a 1–5 scale. Manual priority stays independent.
+Capacity includes all scheduled estimates, even shipped or filtered work. Hours left are measured against the full quarter. The ranking uses twice the impact rating minus the effort rating, both on a 1–5 scale. Manual priority stays independent.
+
+## Offline edition
+
+Extract the ZIP and open `Product-Roadmap-Planner.html` in a desktop browser. The offline file and hosted app have separate storage. Use a JSON backup to transfer your plan or before moving the file.
 
 ## Keep a copy
 
