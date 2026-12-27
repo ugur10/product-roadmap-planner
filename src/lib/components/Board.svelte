@@ -56,27 +56,26 @@
  {/if}
 </div>
 <div class="schedule"><div class="board">
- {#each columns as col (col.q)}
-  {const q = $derived(col.q)}
+ {#each columns as {q,remaining,shown,hours} (q)}
   <section data-period={q} aria-label={label(q)} class={{receiving:over===q,backlog:q<0,current:q===current}}
     ondragover={e=>{if(dragging){e.preventDefault();over=q}}}
     ondrop={e=>drop(e,q)}>
    <div class="columnhead">
     <div class="columnrow">
-      <h2>{label(q)} <span class="count">{col.shown.length}</span></h2>
+      <h2>{label(q)} <span class="count">{shown.length}</span></h2>
       <button class="quiet" onclick={()=>add(q)} aria-label={'Add to '+label(q)} title={'Add to '+label(q)}><Icon name="add"/></button>
     </div>
     {#if q>=0}
-      <button class={["capacity",{excess:col.remaining<0}]} onclick={changeSettings} title={formatHours(col.hours)+' of '+formatHours(plan.capacity)+' planned. Edit capacity'}>
-       <span>{qMonths[q%4]}</span><b>{formatHours(Math.abs(col.remaining))} {col.remaining<0?'over':'left'}</b>
-       <span class="gauge" aria-hidden="true"><span style:width={Math.min(100,col.hours*100/plan.capacity)+'%'}></span></span>
+      <button class={["capacity",{excess:remaining<0}]} onclick={changeSettings} title={formatHours(hours)+' of '+formatHours(plan.capacity)+' planned. Edit capacity'}>
+       <span>{qMonths[q%4]}</span><b>{formatHours(Math.abs(remaining))} {remaining<0?'over':'left'}</b>
+       <span class="gauge" aria-hidden="true"><span style:width={Math.min(100,hours*100/plan.capacity)+'%'}></span></span>
       </button>
     {:else}
-     <div class="unplanned"><span>Unscheduled</span><span>{formatHours(col.hours)}</span></div>
+     <div class="unplanned"><span>Unscheduled</span><span>{formatHours(hours)}</span></div>
     {/if}
    </div>
    <div class="stack">
-    {#each col.shown as f (f.id)}
+    {#each shown as f (f.id)}
      <button class={["ticket",{dragging:dragging?.id===f.id}]} aria-label={'Edit '+f.title} draggable="true" ondragstart={e=>begin(e,f)} ondragend={stop} onclick={()=>edit(f)}>
       <span class="row">
        <span class={'status '+f.status}><i></i>{statuses[f.status]}</span>
@@ -96,11 +95,11 @@
  {/each}
 </div>
 {#if proposal}
- {const p = $derived(proposal)}
+
  <aside class="suggestion">
    <Icon name="flag"/>
-   <div><strong>{qName(p.from)} is {formatHours(p.extra)} over capacity.</strong> Moving “{p.candidate.title}” to {qName(p.to)} would bring both quarters within budget.</div>
-   <button onclick={()=>move(p.candidate,p.to)}>Move to {qName(p.to)} <Icon name="arrow" size={16}/></button>
+   <div><strong>{qName(proposal.from)} is {formatHours(proposal.extra)} over capacity.</strong> Moving “{proposal.candidate.title}” to {qName(proposal.to)} would bring both quarters within budget.</div>
+   <button onclick={()=>proposal && move(proposal.candidate,proposal.to)}>Move to {qName(proposal.to)} <Icon name="arrow" size={16}/></button>
  </aside>
 {/if}
 

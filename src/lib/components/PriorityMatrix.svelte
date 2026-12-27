@@ -60,10 +60,18 @@
       update({...item, matrix:{impact,effort}});
     }
   }
+
+  function slots(impact: ImpactScore) {
+    return rising.map(effort=>{
+      const key=cell(impact, effort)
+      const members=groups.get(key)??[]
+      const index=members.includes(focused)?focused:members[0]
+      return {key,members,index,effort,multi:members.length>1,item:ranked[index]}
+    })
+  }
 </script>
 
-{#snippet row(index: number)}
-  {const item = $derived(ranked[index])}
+{#snippet row(index: number,item:Feature)}
   <button type="button" class={["rank",{lit:focused === index}]}
     draggable="true" ondragstart={e=>begin(e,item)} ondragend={reset}
     onpointerenter={()=>hovering=item.id} onpointerleave={()=>hovering=''}
@@ -87,17 +95,13 @@
       <div class="ticks">{#each falling as n (n)}<span>{n}</span>{/each}</div>
       <div class="grid">
         {#each falling as impact (impact)}
-          {#each rising as effort (effort)}
-            {const key = $derived(cell(impact, effort))}
-            {const members = $derived(groups.get(key) ?? [])}
-            {const index = $derived(members.includes(focused) ? focused : members[0])}
-            {const multi = $derived(members.length>1)}
+          {#each slots(impact) as {key,members,index,multi,effort,item} (key)}
             <div role="group" aria-label={'Impact '+impact+', effort '+effort}
               class={["slot",{prime:impact>=4 && effort<=2,over:target===key}]}
               data-impact={impact} data-effort={effort}
               ondragover={e=>over(e,key)} ondrop={e=>drop(e,impact,effort)}>
               {#if members.length}
-                {const item = $derived(ranked[index])}
+                
                 <button type="button" class={["dot",{high:score(item)>=6,lit:focused===index || (expanded===key && multi)}]}
                   aria-label={multi ? 'Show '+members.length+' features at impact '+impact+', effort '+effort : 'Edit '+item.title}
                   aria-expanded={multi ? expanded===key : undefined}
@@ -125,7 +129,7 @@
       <div class="cluster">
         <strong>Impact {Math.floor(expanded/10)} · Effort {expanded%10}</strong>
         {#each selected as index (ranked[index].id)}
-          {@render row(index)}
+          {@render row(index,ranked[index])}
         {/each}
       </div>
     {:else}
@@ -146,7 +150,7 @@
     {#if ranked.length}
       <div class="entries">
         {#each ranked as item, i (item.id)}
-          {@render row(i)}
+          {@render row(i,item)}
         {/each}
       </div>
     {:else}

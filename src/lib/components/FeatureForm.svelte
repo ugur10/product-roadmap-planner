@@ -71,10 +71,10 @@
 		</label>
 		<div class="dates">
 			{#each [current, current + 1] as period}
-				{const end = $derived(quarterEnd(period))}
-				<button type="button" title={'Set due date to ' + end}
-					aria-pressed={draft.dueDate === end}
-					onclick={() => draft.dueDate = end}>{qName(period)}</button>
+				
+				<button type="button" title={'Set due date to ' + quarterEnd(period)}
+					aria-pressed={draft.dueDate === quarterEnd(period)}
+					onclick={() => draft.dueDate = quarterEnd(period)}>{qName(period)}</button>
 			{/each}
 			<button type="button" aria-pressed={!draft.dueDate}
 				onclick={() => draft.dueDate = ''}>Backlog</button>
