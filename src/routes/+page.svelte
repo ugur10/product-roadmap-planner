@@ -1,2 +1,5 @@
-<script lang="ts">import Planner from '$lib/Planner.svelte';</script>
+<script lang="ts">
+	import Planner from '$lib/Planner.svelte';
+</script>
+
 <Planner initial="Roadmap" />

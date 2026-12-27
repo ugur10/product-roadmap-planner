@@ -7,7 +7,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 // Due dates are local calendar dates. Do not convert midnight to a UTC instant.
 export function todayISO(date = new Date()): string {
-	return [String(date.getFullYear()).padStart(4, '0'), pad(date.getMonth() + 1), pad(date.getDate())].join('-');
+	return [
+		String(date.getFullYear()).padStart(4, '0'),
+		pad(date.getMonth() + 1),
+		pad(date.getDate())
+	].join('-');
 }
 
 export function quarter(date: string): number {
@@ -40,37 +44,141 @@ export function examplePlan(today = new Date()): Plan {
 	const now = today.toISOString();
 	const features: Feature[] = [];
 	function item(
-		title: string, description: string, assignee: string, offset: number | null,
-		status: Status, estimatedHours: number, priority: Feature['priority'],
-		category: Feature['category'], matrix: NonNullable<Feature['matrix']>
+		title: string,
+		description: string,
+		assignee: string,
+		offset: number | null,
+		status: Status,
+		estimatedHours: number,
+		priority: Feature['priority'],
+		category: Feature['category'],
+		matrix: NonNullable<Feature['matrix']>
 	) {
 		features.push({
 			id: 'fieldnotes-' + (features.length + 1),
-			title, description, assignee, status, estimatedHours, priority, category, matrix,
+			title,
+			description,
+			assignee,
+			status,
+			estimatedHours,
+			priority,
+			category,
+			matrix,
 			dueDate: offset === null ? undefined : quarterEnd(current + offset),
-			createdAt: now, updatedAt: now
+			createdAt: now,
+			updatedAt: now
 		});
 	}
-	item('Clean up room noise', 'Preview the voice track with room tone removed before applying the edit.',
-		'Emre', 0, 'in_progress', 32, 'critical', 'backend', { impact: 5, effort: 4 });
-	item('Transcript search', 'Jump from any matching phrase to its time in the recording.',
-		'Mina', 0, 'testing', 20, 'high', 'frontend', { impact: 5, effort: 2 });
-	item('Chapter markers', 'Press M to mark a chapter during playback and rename it later.',
-		'Jo', 0, 'completed', 12, 'medium', 'design', { impact: 3, effort: 1 });
-	item('Edit by transcript', 'Cut a sentence in the transcript and hear the corresponding audio edit.',
-		'Mina', 1, 'planning', 40, 'critical', 'frontend', { impact: 5, effort: 5 });
-	item('Match speaker levels', 'Balance the guest and host tracks before mixing.',
-		'Emre', 1, 'planning', 32, 'high', 'backend', { impact: 4, effort: 3 });
-	item('Guest review links', 'Send a private preview that accepts time-stamped comments.',
-		'Jo', 1, 'planning', 16, 'medium', 'frontend', { impact: 4, effort: 2 });
-	item('Recover recordings', 'Restore the last saved take after a browser interruption.',
-		'Emre', 2, 'planning', 36, 'high', 'infrastructure', { impact: 5, effort: 3 });
-	item('Episode templates', 'Reuse intro music, cover art and export settings across a series.',
-		'Jo', 2, 'planning', 16, 'medium', 'design', { impact: 3, effort: 2 });
-	item('Export captions', 'Save timed captions as an SRT file for video platforms.',
-		'Mina', null, 'planning', 8, 'medium', 'frontend', { impact: 4, effort: 1 });
-	item('Remote interviews', 'Test separate audio capture for guests on unreliable connections.',
-		'Emre', null, 'on_hold', 56, 'low', 'research', { impact: 3, effort: 5 });
+	item(
+		'Clean up room noise',
+		'Preview the voice track with room tone removed before applying the edit.',
+		'Emre',
+		0,
+		'in_progress',
+		32,
+		'critical',
+		'backend',
+		{ impact: 5, effort: 4 }
+	);
+	item(
+		'Transcript search',
+		'Jump from any matching phrase to its time in the recording.',
+		'Mina',
+		0,
+		'testing',
+		20,
+		'high',
+		'frontend',
+		{ impact: 5, effort: 2 }
+	);
+	item(
+		'Chapter markers',
+		'Press M to mark a chapter during playback and rename it later.',
+		'Jo',
+		0,
+		'completed',
+		12,
+		'medium',
+		'design',
+		{ impact: 3, effort: 1 }
+	);
+	item(
+		'Edit by transcript',
+		'Cut a sentence in the transcript and hear the corresponding audio edit.',
+		'Mina',
+		1,
+		'planning',
+		40,
+		'critical',
+		'frontend',
+		{ impact: 5, effort: 5 }
+	);
+	item(
+		'Match speaker levels',
+		'Balance the guest and host tracks before mixing.',
+		'Emre',
+		1,
+		'planning',
+		32,
+		'high',
+		'backend',
+		{ impact: 4, effort: 3 }
+	);
+	item(
+		'Guest review links',
+		'Send a private preview that accepts time-stamped comments.',
+		'Jo',
+		1,
+		'planning',
+		16,
+		'medium',
+		'frontend',
+		{ impact: 4, effort: 2 }
+	);
+	item(
+		'Recover recordings',
+		'Restore the last saved take after a browser interruption.',
+		'Emre',
+		2,
+		'planning',
+		36,
+		'high',
+		'infrastructure',
+		{ impact: 5, effort: 3 }
+	);
+	item(
+		'Episode templates',
+		'Reuse intro music, cover art and export settings across a series.',
+		'Jo',
+		2,
+		'planning',
+		16,
+		'medium',
+		'design',
+		{ impact: 3, effort: 2 }
+	);
+	item(
+		'Export captions',
+		'Save timed captions as an SRT file for video platforms.',
+		'Mina',
+		null,
+		'planning',
+		8,
+		'medium',
+		'frontend',
+		{ impact: 4, effort: 1 }
+	);
+	item(
+		'Remote interviews',
+		'Test separate audio capture for guests on unreliable connections.',
+		'Emre',
+		null,
+		'on_hold',
+		56,
+		'low',
+		'research',
+		{ impact: 3, effort: 5 }
+	);
 	return { ...blankPlan(), name: 'Fieldnotes', features, example: true };
 }
 
@@ -83,22 +191,30 @@ function positive(value: unknown): value is number {
 }
 
 function timestamp(value: unknown): boolean {
-	return typeof value === 'string' && Number.isFinite(quarter(value.slice(0, 10))) &&
-		Number.isFinite(Date.parse(value));
+	return (
+		typeof value === 'string' &&
+		Number.isFinite(quarter(value.slice(0, 10))) &&
+		Number.isFinite(Date.parse(value))
+	);
 }
 
 function validateFeature(item: unknown, index: number): asserts item is Feature {
 	const label = 'Item ' + (index + 1);
 	if (!record(item)) throw new Error(label + ' is missing its details.');
 	if (typeof item.id !== 'string' || !item.id.trim()) throw new Error(label + ' needs an ID.');
-	if (typeof item.title !== 'string' || !item.title.trim()) throw new Error(label + ' needs a title.');
-	if (typeof item.description !== 'string' ||
-		(item.assignee !== undefined && typeof item.assignee !== 'string')) {
+	if (typeof item.title !== 'string' || !item.title.trim())
+		throw new Error(label + ' needs a title.');
+	if (
+		typeof item.description !== 'string' ||
+		(item.assignee !== undefined && typeof item.assignee !== 'string')
+	) {
 		throw new Error(label + ' has an invalid description or assignee.');
 	}
 	if (!positive(item.estimatedHours)) throw new Error(label + ' needs a positive hour estimate.');
-	if (item.dueDate !== undefined &&
-		(typeof item.dueDate !== 'string' || !Number.isFinite(quarter(item.dueDate)))) {
+	if (
+		item.dueDate !== undefined &&
+		(typeof item.dueDate !== 'string' || !Number.isFinite(quarter(item.dueDate)))
+	) {
 		throw new Error(label + ' needs a valid due date in YYYY-MM-DD format.');
 	}
 	if (!timestamp(item.createdAt) || !timestamp(item.updatedAt)) {
@@ -117,7 +233,10 @@ function validateFeature(item: unknown, index: number): asserts item is Feature 
 	}
 	const m = item.matrix;
 	if (m !== undefined) {
-		if (!record(m) || ![m.impact, m.effort].every((n) => positive(n) && Number.isInteger(n) && n <= 5)) {
+		if (
+			!record(m) ||
+			![m.impact, m.effort].every((n) => positive(n) && Number.isInteger(n) && n <= 5)
+		) {
 			throw new Error(label + ' needs impact and effort ratings from 1 to 5.');
 		}
 		for (const n of [m.x, m.y]) {
@@ -137,10 +256,13 @@ export function readPlan(json: string): Plan {
 		throw new Error('Could not read this JSON file. Choose a roadmap backup.');
 	}
 	const data = Array.isArray(parsed) ? { ...blankPlan(), features: parsed } : parsed;
-	if (!record(data) || !Array.isArray(data.features)) throw new Error('This file has no feature list.');
-	if (typeof data.name !== 'string' || !data.name.trim()) throw new Error('The roadmap needs a name.');
+	if (!record(data) || !Array.isArray(data.features))
+		throw new Error('This file has no feature list.');
+	if (typeof data.name !== 'string' || !data.name.trim())
+		throw new Error('The roadmap needs a name.');
 	if (!positive(data.capacity)) throw new Error('Quarterly capacity must be greater than zero.');
-	if (typeof data.example !== 'boolean') throw new Error('The roadmap is missing its example setting.');
+	if (typeof data.example !== 'boolean')
+		throw new Error('The roadmap is missing its example setting.');
 	const ids = new Set<string>();
 	const features = data.features.map((item: unknown, index: number) => {
 		validateFeature(item, index);
@@ -160,11 +282,27 @@ function cell(value: string | number | undefined): string {
 }
 
 export function toCSV(features: Feature[]): string {
-	const header = 'Title,Status,Owner,Due date,Hours,Priority,Impact,Effort,Score,Category,Description,ID,Created,Updated';
-	const rows = features.map((f) => [
-		f.title, f.status.replaceAll('_', ' '), f.assignee, f.dueDate, f.estimatedHours, f.priority,
-		f.matrix?.impact ?? 3, f.matrix?.effort ?? 3, score(f), f.category, f.description, f.id,
-		f.createdAt, f.updatedAt
-	].map(cell).join(','));
+	const header =
+		'Title,Status,Owner,Due date,Hours,Priority,Impact,Effort,Score,Category,Description,ID,Created,Updated';
+	const rows = features.map((f) =>
+		[
+			f.title,
+			f.status.replaceAll('_', ' '),
+			f.assignee,
+			f.dueDate,
+			f.estimatedHours,
+			f.priority,
+			f.matrix?.impact ?? 3,
+			f.matrix?.effort ?? 3,
+			score(f),
+			f.category,
+			f.description,
+			f.id,
+			f.createdAt,
+			f.updatedAt
+		]
+			.map(cell)
+			.join(',')
+	);
 	return '\uFEFF' + [header, ...rows].join('\r\n') + '\r\n';
 }
