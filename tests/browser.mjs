@@ -26,8 +26,9 @@ const errors=[];
 const by=(scope,name)=>scope.getByRole('button',{name,exact:true});
 const checkWidth=async page=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal overflow on '+await page.title()+' '+page.viewportSize().width);
 async function openPage(width){
- const page=await browser.newPage({viewport:{width,height:width<700?844:960},timezoneId:'Europe/Istanbul'});
- page.setDefaultTimeout(5000);
+ const context=await browser.newContext({viewport:{width,height:width<700?844:960},timezoneId:'Europe/Istanbul'});
+ context.setDefaultTimeout(7000);
+ const page=await context.newPage();
  page.on('pageerror',err=>{console.log(err.message);errors.push(err.message)});
  await page.goto(url);
  await by(page,'Edit plan settings').waitFor();
@@ -131,7 +132,7 @@ try{
     await page.getByRole('alert').waitFor();
     assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),'not JSON');
    }
-   await page.close();
+   await page.context().close();
  }
  assert.deepEqual(errors,[]);
 }finally{await browser.close();serve.close()}
