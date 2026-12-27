@@ -1,0 +1,120 @@
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import {mkdir, readFile} from 'node:fs/promises';
+import {resolve, extname} from 'node:path';
+import assert from 'node:assert/strict';
+const prefix='/product-roadmap-planner/';
+const root=resolve('build');
+const serve=createServer(async(req,res)=>{
+ try{
+  let url=new URL(req.url,'http://localhost').pathname;
+  if(!url.startsWith(prefix))throw Error();
+  if(url.endsWith('/'))url+='index.html';
+  const path=resolve(root,url.slice(prefix.length));
+  if(!path.startsWith(root+'/'))throw Error();
+  const body=await readFile(path);
+  const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.woff2':'font/woff2'};
+  res.writeHead(200,{'Content-Type':mime[extname(path)]||'application/octet-stream'});
+  res.end(body);
+ }catch{res.writeHead(404);res.end()}
+});
+await new Promise(done=>serve.listen(0,'127.0.0.1',done));
+const url='http://127.0.0.1:'+serve.address().port+prefix;
+const browser=await chromium.launch({channel:'chrome'});
+const key='product-roadmap-planner:v1';
+const errors=[];
+const by=(scope,name)=>scope.getByRole('button',{name,exact:true});
+const checkWidth=async page=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal overflow on '+await page.title()+' '+page.viewportSize().width);
+async function openPage(width){
+ const page=await browser.newPage({viewport:{width,height:width<700?844:960},timezoneId:'Europe/Istanbul'});
+ page.setDefaultTimeout(5000);
+ page.on('pageerror',err=>{console.log(err.message);errors.push(err.message)});
+ await page.goto(url);
+ await by(page,'Edit plan settings').waitFor();
+ return page;
+}
+try{
+ await mkdir('docs',{recursive:true});
+ for(const width of [1360,390,340,800]){
+   console.log('Checking board at',width);
+   const page=await openPage(width);
+   const button=name=>by(page,name);
+   const d=page.locator('dialog[open]');
+   const plan=async()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+   assert.equal(await page.locator('.ticket').count(),10);
+   await checkWidth(page);
+   if(width===1360||width===390)await page.screenshot({path:width===1360?'docs/roadmap.png':'docs/mobile.png',fullPage:true,animations:'disabled'});
+   await page.locator('.suggestion button').click();
+   assert.equal(await page.locator('.excess').count(),0);
+   await page.locator('.mast .undo').click();
+   assert.equal(await page.locator('.excess').count(),1);
+   if(width===1360){
+    console.log('Moving a backlog feature and editing the matrix');
+    await button('Edit Export captions').dragTo(page.locator('section.current .columnhead'));
+    assert.ok((await plan()).features.find(f=>f.title==='Export captions').dueDate);
+    await page.locator('.mast .undo').click();
+   }
+   await button('Priorities').click();
+   await page.getByText('Ranked by score',{exact:true}).waitFor();
+   await checkWidth(page);
+   if(width===1360){
+     await page.locator('.ranking .rank').filter({hasText:'Export captions'}).dragTo(page.locator('[data-impact="2"][data-effort="3"]'));
+     assert.deepEqual((await plan()).features.find(f=>f.title==='Export captions').matrix,{impact:2,effort:3});
+   }
+   await button('Progress').click();
+   await page.getByText('Open work by owner',{exact:true}).waitFor();
+   await checkWidth(page);
+   await button('List').click();
+   await page.getByLabel('Status for Transcript search').selectOption('completed');
+   await checkWidth(page);
+   assert.equal((await plan()).features.find(f=>f.title==='Transcript search').status,'completed');
+   await button('Roadmap').click();
+   console.log('Checking blank plan, overdue work and undo');
+   await button('Start blank').click();
+   await by(d,'Start blank').click();
+   await page.locator('.new-feature').click();
+   await d.getByLabel('Title',{exact:true}).fill('Offline notes');
+   await d.getByLabel('Hours',{exact:true}).fill('12');
+   await d.getByLabel('Due date',{exact:true}).fill('2023-12-01');
+   await checkWidth(page);
+   await by(d,'Add feature').click();
+   await button('Edit Offline notes').click();
+   await d.getByLabel('Title',{exact:true}).fill('Field recording');
+   await by(d,'Save changes').click();
+   await page.reload();
+   await button('List').click();
+   await button('Field recording').click();
+   await by(d,'Delete').click();
+   await by(d,'Delete feature').click();
+   assert.equal((await plan()).features.length,0);
+   await page.locator('.mast .undo').click();
+   assert.equal((await plan()).features.length,1);
+   if(width===1360){
+    console.log('Testing downloaded backups, CSV and invalid imports');
+    await button('File').click();
+    const download=async label=>{
+      const event=page.waitForEvent('download');
+      await by(d,label).click();
+      return readFile(await (await event).path(),'utf8');
+    };
+    const backup=await download('Download backup (.json)');
+    assert.deepEqual(JSON.parse(backup),await plan());
+    assert.match(await download('Export all features (.csv)'),/Field recording/);
+    const upload=async contents=>d.locator('input[type=file]').setInputFiles({name:'plan.json',mimeType:'application/json',buffer:Buffer.from(contents)});
+    await upload('{"features":4}');
+    await d.getByRole('alert').waitFor();
+    assert.deepEqual(JSON.parse(backup),await plan());
+    const restored=JSON.parse(backup);
+    restored.name='Restored';
+    await upload(JSON.stringify(restored));
+    await by(d,'Replace plan').click();
+    assert.equal((await plan()).name,'Restored');
+    await page.evaluate(k=>localStorage.setItem(k,'not JSON'),key);
+    await page.reload();
+    await page.getByRole('alert').waitFor();
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),'not JSON');
+   }
+   await page.close();
+ }
+ assert.deepEqual(errors,[]);
+}finally{await browser.close();serve.close()}

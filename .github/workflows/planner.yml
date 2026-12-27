@@ -1,0 +1,138 @@
+name: Roadmap planner
+
+on:
+  push:
+    branches: [main, planner-refresh]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      page_hash: ${{ steps.site.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          check-latest: true
+      - name: Install dependencies
+        run: |
+          if [[ -f package-lock.json ]]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+      - name: Format the review branch before testing
+        if: github.event_name == 'push' && github.ref == 'refs/heads/planner-refresh'
+        run: |
+          git ls-files -z -- 'src/*.svelte' 'src/*.ts' 'src/*.css' 'src/*.js' 'src/*.mjs' \
+            'tests/*.ts' 'tests/*.js' 'tests/*.mjs' ':(glob)*.ts' ':(glob)*.js' |
+            xargs -0 -r ./node_modules/.bin/prettier --write --ignore-unknown
+      - run: npm run check
+      - run: npm run test:run
+      - name: Build for the repository URL
+        env:
+          BASE_PATH: /product-roadmap-planner
+        run: npm run build
+      - name: Test the built planner in Chrome
+        run: |
+          mkdir -p docs
+          node tests/browser.mjs
+          test -s docs/roadmap.png
+          test -s docs/mobile.png
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/planner-refresh'
+        with:
+          name: reviewed-files
+          retention-days: 2
+          if-no-files-found: error
+          path: |
+            package-lock.json
+            docs/roadmap.png
+            docs/mobile.png
+            src/**/*.svelte
+            src/**/*.ts
+            src/**/*.css
+            src/**/*.js
+            src/**/*.mjs
+            tests/**/*.ts
+            tests/**/*.js
+            tests/**/*.mjs
+            *.ts
+            *.js
+      - name: Record the tested page
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: site
+        run: echo "sha256=$(sha256sum build/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: build
+
+  previews:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/planner-refresh'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-files
+      - name: Save verified files only if the branch is unchanged
+        run: |
+          git add -- package-lock.json docs/roadmap.png docs/mobile.png
+          git ls-files -z -- 'src/*.svelte' 'src/*.ts' 'src/*.css' 'src/*.js' 'src/*.mjs' \
+            'tests/*.ts' 'tests/*.js' 'tests/*.mjs' ':(glob)*.ts' ':(glob)*.js' |
+            xargs -0 -r git add -u --
+          if git diff --cached --quiet; then exit 0; fi
+          if [[ "$(git ls-remote origin refs/heads/planner-refresh | cut -f1)" != "$GITHUB_SHA" ]]; then
+            echo "A newer revision is already being tested."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Format the tested planner and refresh screenshots and lockfile'
+          git push origin HEAD:refs/heads/planner-refresh
+
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the tested build
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Confirm the live page matches the tested build
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED: ${{ needs.verify.outputs.page_hash }}
+        run: |
+          for attempt in {1..10}; do
+            if curl --max-time 30 -fsSL "${PAGE_URL}?rev=${GITHUB_SHA}" -o live.html &&
+               echo "$EXPECTED  live.html" | sha256sum --check; then
+              echo "Verified $PAGE_URL"
+              exit 0
+            fi
+            sleep 6
+          done
+          exit 1

@@ -1,714 +1,248 @@
 <script lang="ts">
-	import type { Feature, ImpactScore, EffortScore } from '../types.js';
-	import { featuresStore } from '../stores/features.svelte.js';
-	import {
-		getMatrixQuadrant,
-		getQuadrantName,
-		getQuadrantDescription,
-		getQuadrantColor,
-		scoresToCoordinates,
-		coordinatesToScores,
-		updateFeaturePriority
-	} from '../utils/matrix.js';
+  import { score, type Feature } from '../plan';
+  import { statuses, formatHours } from '../ui';
+  import type { ImpactScore, EffortScore } from '../types';
 
-	interface Props {
-		onFeatureSelect?: (feature: Feature) => void;
-	}
+  let {features, edit, update}: {
+    features: Feature[];
+    edit: (item: Feature) => void;
+    update: (item: Feature) => void;
+  } = $props();
 
-	let { onFeatureSelect }: Props = $props();
+  const rising = [1,2,3,4,5] as const;
+  const falling = [...rising].reverse();
+  const cell = (impact: number, effort: number) => impact * 10 + effort;
+  const position = (item: Feature) => cell(item.matrix?.impact ?? 3, item.matrix?.effort ?? 3);
+  const ranked = $derived([...features].sort((a,b) =>
+    score(b) - score(a) || a.estimatedHours - b.estimatedHours || a.title.localeCompare(b.title)
+  ));
+  const groups = $derived.by(() => {
+    const map = new Map<number, number[]>();
+    ranked.forEach((item, index) => {
+      const key = position(item);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)?.push(index);
+    });
+    return map;
+  });
 
-	let matrixElement: HTMLDivElement;
-	let draggedFeature: Feature | null = $state(null);
-	let isDragging = $state(false);
+  let hovering = $state('');
+  let dragging = $state('');
+  let target = $state(0);
+  let expanded = $state(0);
+  const focused = $derived(ranked.findIndex(item => item.id === (dragging || hovering)));
+  const selected = $derived(groups.get(expanded) ?? []);
 
-	// Get features with matrix positions, assigning defaults where missing
-	const matrixFeatures = $derived(() => {
-		return featuresStore.features.map((feature) => {
-			if (!feature.matrix) {
-				return {
-					...feature,
-					matrix: { impact: 3 as ImpactScore, effort: 3 as EffortScore }
-				};
-			}
-			return feature;
-		});
-	});
-
-	function handleFeatureMouseDown(event: MouseEvent, feature: Feature) {
-		if (event.button !== 0) return; // Only left click
-
-		draggedFeature = feature;
-		isDragging = true;
-
-		const handleMouseMove = (e: MouseEvent) => {
-			if (!draggedFeature || !matrixElement) return;
-
-			const rect = matrixElement.getBoundingClientRect();
-			const x = ((e.clientX - rect.left) / rect.width) * 100;
-			const y = ((e.clientY - rect.top) / rect.height) * 100;
-
-			// Clamp to matrix bounds
-			const clampedX = Math.max(0, Math.min(100, x));
-			const clampedY = Math.max(0, Math.min(100, y));
-
-			const { impact, effort } = coordinatesToScores(clampedX, clampedY);
-
-			// Update feature position
-			const updatedFeature = {
-				...draggedFeature,
-				matrix: { impact, effort, x: clampedX, y: clampedY }
-			};
-
-			featuresStore.updateFeature(draggedFeature.id, updatedFeature);
-		};
-
-		const handleMouseUp = () => {
-			if (draggedFeature && draggedFeature.matrix) {
-				// Update priority based on new position
-				const updatedFeature = updateFeaturePriority(draggedFeature);
-				featuresStore.updateFeature(draggedFeature.id, updatedFeature);
-			}
-
-			draggedFeature = null;
-			isDragging = false;
-			document.removeEventListener('mousemove', handleMouseMove);
-			document.removeEventListener('mouseup', handleMouseUp);
-		};
-
-		document.addEventListener('mousemove', handleMouseMove);
-		document.addEventListener('mouseup', handleMouseUp);
-		event.preventDefault();
-	}
-
-	function getFeaturePosition(feature: Feature): { x: number; y: number } {
-		if (!feature.matrix) return { x: 50, y: 50 };
-
-		// Use custom position if available, otherwise calculate from scores
-		if (feature.matrix.x !== undefined && feature.matrix.y !== undefined) {
-			return { x: feature.matrix.x, y: feature.matrix.y };
-		}
-
-		return scoresToCoordinates(feature.matrix.impact, feature.matrix.effort);
-	}
-
-	function getFeatureColor(feature: Feature): string {
-		if (!feature.matrix) return '#6b7280';
-		const quadrant = getMatrixQuadrant(feature.matrix.impact, feature.matrix.effort);
-		return getQuadrantColor(quadrant);
-	}
-
-	function handleFeatureClick(feature: Feature) {
-		onFeatureSelect?.(feature);
-	}
-
-	// Quadrant data for labels - positioned further from center to avoid overlap
-	const quadrants = [
-		{ key: 'quick_wins', x: 25, y: 20 },
-		{ key: 'major_projects', x: 75, y: 20 },
-		{ key: 'fill_ins', x: 25, y: 80 },
-		{ key: 'money_pit', x: 75, y: 80 }
-	] as const;
+  function begin(event: DragEvent, item: Feature) {
+    dragging = item.id;
+    if (event.dataTransfer) {
+      event.dataTransfer.setData('application/x-roadmap-feature', item.id);
+      event.dataTransfer.effectAllowed = 'move';
+    }
+  }
+  function over(event: DragEvent, key: number) {
+    if (!dragging) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    target = key;
+  }
+  function reset() {
+    target = 0;
+    dragging = '';
+    hovering = '';
+  }
+  function drop(event: DragEvent, impact: ImpactScore, effort: EffortScore) {
+    event.preventDefault();
+    const item = features.find(f => f.id === dragging);
+    reset();
+    expanded = 0;
+    if (item && position(item) !== cell(impact, effort)) {
+      update({...item, matrix:{impact,effort}});
+    }
+  }
 </script>
 
-<div class="matrix-container">
-	<div class="matrix-header">
-		<h3>Priority Matrix</h3>
-		<p class="matrix-subtitle">Impact vs Effort Analysis</p>
-	</div>
+{#snippet row(index: number)}
+  {@const item = ranked[index]}
+  <button type="button" class="rank" class:lit={focused === index}
+    draggable="true" ondragstart={e=>begin(e,item)} ondragend={reset}
+    onpointerenter={()=>hovering=item.id} onpointerleave={()=>hovering=''}
+    onfocus={()=>hovering=item.id} onblur={()=>hovering=''}
+    onclick={()=>edit(item)}>
+    <span class="index" class:high={score(item)>=6}>{index+1}</span>
+    <span class="entry">
+      <strong>{item.title}</strong>
+      <small>{statuses[item.status]} · {formatHours(item.estimatedHours)} · Impact {item.matrix?.impact??3} · Effort {item.matrix?.effort??3}</small>
+    </span>
+    <b><span class="sr-score">Score </span>{score(item)}</b>
+  </button>
+{/snippet}
 
-	<div class="matrix-wrapper">
-		<div class="matrix-container-inner">
-			<!-- Y-axis label -->
-			<div class="axis-label y-axis">
-				<span>Impact</span>
-				<div class="axis-scale">
-					<span>High</span>
-					<span>Low</span>
-				</div>
-			</div>
-
-			<!-- Main matrix -->
-			<div class="matrix" bind:this={matrixElement}>
-			<!-- Grid lines -->
-			<div class="grid-lines">
-				<!-- Vertical lines -->
-				{#each [20, 40, 60, 80] as x}
-					<div class="grid-line vertical" style="left: {x}%"></div>
-				{/each}
-				<!-- Horizontal lines -->
-				{#each [20, 40, 60, 80] as y}
-					<div class="grid-line horizontal" style="top: {y}%"></div>
-				{/each}
-				<!-- Center lines -->
-				<div class="grid-line vertical center" style="left: 50%"></div>
-				<div class="grid-line horizontal center" style="top: 50%"></div>
-			</div>
-
-			<!-- Quadrant labels -->
-			{#each quadrants as quadrant}
-				<div
-					class="quadrant-label"
-					style="left: {quadrant.x}%; top: {quadrant.y}%; background-color: {getQuadrantColor(
-						quadrant.key
-					)}20"
-				>
-					<div class="quadrant-name" style="color: {getQuadrantColor(quadrant.key)}">
-						{getQuadrantName(quadrant.key)}
-					</div>
-					<div class="quadrant-description">
-						{getQuadrantDescription(quadrant.key)}
-					</div>
-				</div>
-			{/each}
-
-			<!-- Features -->
-			{#each matrixFeatures() as feature (feature.id)}
-				{@const position = getFeaturePosition(feature)}
-				{@const color = getFeatureColor(feature)}
-				<div
-					class="feature-dot"
-					class:dragging={isDragging && draggedFeature?.id === feature.id}
-					style="left: {position.x}%; top: {position.y}%; background-color: {color}"
-					onmousedown={(e) => handleFeatureMouseDown(e, feature)}
-					onclick={() => handleFeatureClick(feature)}
-					onkeydown={(e) => e.key === 'Enter' && handleFeatureClick(feature)}
-					role="button"
-					tabindex="0"
-					aria-label="Feature: {feature.title} - Impact: {feature.matrix?.impact ||
-						3}, Effort: {feature.matrix?.effort || 3}"
-					title="{feature.title} - Impact: {feature.matrix?.impact || 3}, Effort: {feature.matrix
-						?.effort || 3}"
-				>
-					<div class="feature-info">
-						<div class="feature-title">{feature.title}</div>
-						<div class="feature-priority">{feature.priority}</div>
-					</div>
-				</div>
-			{/each}
-			</div>
-		</div>
-
-		<!-- X-axis label -->
-		<div class="axis-label x-axis">
-			<span>Effort</span>
-			<div class="axis-scale horizontal">
-				<span>Low</span>
-				<span>High</span>
-			</div>
-		</div>
-	</div>
-
-	<!-- Legend -->
-	<div class="matrix-legend">
-		<h4>Quadrants</h4>
-		<div class="legend-items">
-			{#each quadrants as quadrant}
-				<div class="legend-item">
-					<div
-						class="legend-color"
-						style="background-color: {getQuadrantColor(quadrant.key)}"
-					></div>
-					<div class="legend-text">
-						<span class="legend-name">{getQuadrantName(quadrant.key)}</span>
-						<span class="legend-desc">{getQuadrantDescription(quadrant.key)}</span>
-					</div>
-				</div>
-			{/each}
-		</div>
-	</div>
+<div class="matrix">
+  <section class="chart">
+    <h2>Impact and effort</h2>
+    <p>Drag a number to change its ratings, or select a feature to edit.</p>
+    <div class="plot">
+      <span class="ylabel">Impact ↑</span>
+      <div class="ticks">{#each falling as n (n)}<span>{n}</span>{/each}</div>
+      <div class="grid">
+        {#each falling as impact (impact)}
+          {#each rising as effort (effort)}
+            {@const key=cell(impact, effort)}
+            {@const members=groups.get(key) ?? []}
+            {@const index=members.includes(focused) ? focused : members[0]}
+            {@const multi=members.length>1}
+            <div role="group" aria-label={'Impact '+impact+', effort '+effort}
+              class="slot" class:prime={impact>=4 && effort<=2} class:over={target===key}
+              data-impact={impact} data-effort={effort}
+              ondragover={e=>over(e,key)} ondrop={e=>drop(e,impact,effort)}>
+              {#if members.length}
+                {@const item=ranked[index]}
+                <button type="button" class="dot" class:high={score(item)>=6}
+                  class:lit={focused===index || (expanded===key && multi)}
+                  aria-label={multi ? 'Show '+members.length+' features at impact '+impact+', effort '+effort : 'Edit '+item.title}
+                  aria-expanded={multi ? expanded===key : undefined}
+                  title={multi ? 'Show all '+members.length+' features here' : item.title}
+                  draggable={!multi}
+                  ondragstart={e=>begin(e,item)} ondragend={reset}
+                  onpointerenter={()=>hovering=item.id} onpointerleave={()=>hovering=''}
+                  onfocus={()=>hovering=item.id} onblur={()=>hovering=''}
+                  onclick={() => {
+                    if (multi) expanded = expanded===key ? 0 : key;
+                    else edit(item);
+                  }}>
+                  {index+1}
+                  {#if multi}<span class="more">+{members.length>99 ? '99' : members.length-1}</span>{/if}
+                </button>
+              {/if}
+            </div>
+          {/each}
+        {/each}
+      </div>
+      <div class="xticks">{#each rising as n (n)}<span>{n}</span>{/each}</div>
+      <span class="xlabel">Effort →</span>
+    </div>
+    {#if selected.length>1}
+      <div class="cluster">
+        <strong>Impact {Math.floor(expanded/10)} · Effort {expanded%10}</strong>
+        {#each selected as index (ranked[index].id)}
+          {@render row(index)}
+        {/each}
+      </div>
+    {:else}
+      <div class="hint">
+        {#if target}
+          Drop at impact {Math.floor(target/10)}, effort {target%10}
+        {:else if focused>=0}
+          <strong>{ranked[focused].title}</strong> · Impact {ranked[focused].matrix?.impact??3} · Effort {ranked[focused].matrix?.effort??3}
+        {:else}
+          <span class="swatch"></span> Higher impact, lower effort
+        {/if}
+      </div>
+    {/if}
+  </section>
+  <section class="ranking">
+    <h2>Ranked by score</h2>
+    <p>Score = 2 × impact − effort. Shorter estimates break ties.</p>
+    {#if ranked.length}
+      <div class="entries">
+        {#each ranked as item, i (item.id)}
+          {@render row(i)}
+        {/each}
+      </div>
+    {:else}
+      <p class="empty">No features to rank yet.</p>
+    {/if}
+  </section>
 </div>
 
 <style>
-	.matrix-container {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-6);
-		max-width: 1200px;
-		margin: 0 auto;
-	}
-
-	.matrix-header {
-		text-align: center;
-	}
-
-	.matrix-header h3 {
-		margin: 0 0 var(--space-2) 0;
-		font-size: var(--font-size-2xl);
-		font-weight: 600;
-		color: var(--color-text);
-	}
-
-	.matrix-subtitle {
-		margin: 0;
-		color: var(--color-text-muted);
-		font-size: var(--font-size-base);
-	}
-
-	.matrix-wrapper {
-		display: flex;
-		flex-direction: column;
-		gap: 0;
-		margin: 0 auto;
-		width: fit-content;
-		max-width: 100%;
-		padding: var(--space-4);
-	}
-
-	.matrix-container-inner {
-		position: relative;
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-	}
-
-	.axis-label {
-		font-weight: var(--font-weight-bold);
-		color: var(--color-text);
-		font-size: var(--font-size-base);
-		letter-spacing: -0.01em;
-	}
-
-	.y-axis {
-		writing-mode: vertical-rl;
-		text-orientation: mixed;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-2);
-		height: 700px;
-	}
-
-	.x-axis {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: var(--space-2);
-		width: 700px;
-		margin-top: var(--space-3);
-	}
-
-	.axis-scale {
-		display: flex;
-		font-size: var(--font-size-xs);
-		color: var(--color-text-muted);
-		font-weight: var(--font-weight-semibold);
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-	}
-
-	.axis-scale.horizontal {
-		width: 100%;
-		justify-content: space-between;
-		padding: 0 var(--space-2);
-	}
-
-	.y-axis .axis-scale {
-		writing-mode: horizontal-tb;
-		flex-direction: column;
-		justify-content: space-between;
-		height: 100%;
-		padding: var(--space-2) 0;
-	}
-
-	.matrix {
-		position: relative;
-		width: 700px;
-		height: 700px;
-		background: linear-gradient(135deg, #fafafa 0%, #ffffff 100%);
-		border: 2px solid var(--gray-300);
-		border-radius: var(--radius-xl);
-		overflow: hidden;
-		user-select: none;
-		cursor: crosshair;
-		box-shadow:
-			0 4px 6px -1px rgba(0, 0, 0, 0.1),
-			0 2px 4px -1px rgba(0, 0, 0, 0.06),
-			inset 0 1px 0 rgba(255, 255, 255, 0.1);
-	}
-
-	.grid-lines {
-		position: absolute;
-		inset: 0;
-		pointer-events: none;
-	}
-
-	.grid-line {
-		position: absolute;
-		background: rgba(148, 163, 184, 0.3);
-	}
-
-	.grid-line.vertical {
-		width: 1px;
-		height: 100%;
-	}
-
-	.grid-line.horizontal {
-		width: 100%;
-		height: 1px;
-	}
-
-	.grid-line.center {
-		background: rgba(100, 116, 139, 0.6);
-		z-index: 1;
-		width: 2px;
-	}
-
-	.grid-line.horizontal.center {
-		height: 2px;
-		width: 100%;
-	}
-
-	.quadrant-label {
-		position: absolute;
-		transform: translate(-50%, -50%);
-		padding: var(--space-4) var(--space-5);
-		border-radius: var(--radius-xl);
-		text-align: center;
-		pointer-events: none;
-		border: 1px solid var(--color-border-subtle);
-		background: rgba(255, 255, 255, 0.96);
-		backdrop-filter: blur(16px);
-		min-width: 160px;
-		max-width: 200px;
-		width: fit-content;
-		box-shadow: var(--shadow-lg);
-		z-index: 5;
-		white-space: nowrap;
-	}
-
-	.quadrant-name {
-		font-weight: var(--font-weight-bold);
-		font-size: var(--font-size-base);
-		margin-bottom: var(--space-3);
-		letter-spacing: -0.015em;
-		line-height: 1.2;
-		white-space: nowrap;
-	}
-
-	.quadrant-description {
-		font-size: var(--font-size-sm);
-		color: var(--color-text-muted);
-		line-height: 1.4;
-		font-weight: var(--font-weight-medium);
-		white-space: normal;
-		max-width: 180px;
-		word-wrap: break-word;
-		hyphens: auto;
-	}
-
-	.feature-dot {
-		position: absolute;
-		width: 44px;
-		height: 44px;
-		border-radius: 50%;
-		transform: translate(-50%, -50%);
-		cursor: grab;
-		box-shadow: var(--shadow-lg);
-		border: 2px solid var(--color-surface);
-		z-index: 10;
-		transition: all var(--duration-300) cubic-bezier(0.4, 0, 0.2, 1);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		position: relative;
-		backdrop-filter: blur(4px);
-	}
-
-	.feature-dot::before {
-		content: '';
-		position: absolute;
-		inset: -2px;
-		background: inherit;
-		border-radius: 50%;
-		z-index: -1;
-		opacity: 0.2;
-		transform: scale(0);
-		transition: transform 0.2s ease;
-	}
-
-	.feature-dot:hover {
-		transform: translate(-50%, -50%) scale(1.1);
-		box-shadow: var(--shadow-xl);
-		z-index: 20;
-		border-color: var(--color-primary-light);
-	}
-
-	.feature-dot:hover::before {
-		transform: scale(1.3);
-		opacity: 0.3;
-	}
-
-	.feature-dot.dragging {
-		cursor: grabbing;
-		transform: translate(-50%, -50%) scale(1.15);
-		box-shadow: var(--shadow-2xl);
-		z-index: 30;
-		border-color: var(--color-primary);
-	}
-
-	.feature-info {
-		display: none;
-		position: absolute;
-		bottom: 130%;
-		left: 50%;
-		transform: translateX(-50%);
-		background: var(--gray-900);
-		color: white;
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-xl);
-		font-size: var(--font-size-sm);
-		white-space: nowrap;
-		z-index: 100;
-		pointer-events: none;
-		backdrop-filter: blur(12px);
-		box-shadow: var(--shadow-xl);
-		border: 1px solid rgba(255, 255, 255, 0.1);
-		min-width: 160px;
-		text-align: center;
-	}
-
-	.feature-info::after {
-		content: '';
-		position: absolute;
-		top: 100%;
-		left: 50%;
-		transform: translateX(-50%);
-		border: 6px solid transparent;
-		border-top-color: var(--gray-900);
-	}
-
-	.feature-dot:hover .feature-info {
-		display: block;
-		animation: fadeInUp 0.2s ease-out;
-	}
-
-	@keyframes fadeInUp {
-		from {
-			opacity: 0;
-			transform: translateX(-50%) translateY(4px);
-		}
-		to {
-			opacity: 1;
-			transform: translateX(-50%) translateY(0);
-		}
-	}
-
-	.feature-title {
-		font-weight: 600;
-		margin-bottom: var(--space-1);
-		color: white;
-	}
-
-	.feature-priority {
-		font-size: var(--font-size-xs);
-		opacity: 0.7;
-		text-transform: capitalize;
-		font-weight: 500;
-	}
-
-	.matrix-legend {
-		background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-		border: 1px solid var(--gray-200);
-		border-radius: var(--radius-2xl);
-		padding: var(--space-8);
-		box-shadow:
-			0 4px 6px -1px rgba(0, 0, 0, 0.1),
-			0 2px 4px -1px rgba(0, 0, 0, 0.06);
-	}
-
-	.matrix-legend h4 {
-		margin: 0 0 var(--space-6) 0;
-		font-size: var(--font-size-2xl);
-		font-weight: 700;
-		color: var(--color-text);
-		text-align: center;
-		letter-spacing: -0.025em;
-	}
-
-	.legend-items {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-		gap: var(--space-4);
-	}
-
-	.legend-item {
-		display: flex;
-		align-items: flex-start;
-		gap: var(--space-4);
-		padding: var(--space-4);
-		border-radius: var(--radius-lg);
-		background: white;
-		border: 1px solid var(--gray-100);
-		transition: all 0.2s ease;
-	}
-
-	.legend-item:hover {
-		transform: translateY(-2px);
-		box-shadow: 0 8px 25px -8px rgba(0, 0, 0, 0.1);
-		border-color: var(--gray-200);
-	}
-
-	.legend-color {
-		width: 20px;
-		height: 20px;
-		border-radius: 50%;
-		flex-shrink: 0;
-		box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
-		margin-top: 2px;
-	}
-
-	.legend-text {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-
-	.legend-name {
-		font-weight: 700;
-		color: var(--color-text);
-		font-size: var(--font-size-base);
-		letter-spacing: -0.025em;
-	}
-
-	.legend-desc {
-		font-size: var(--font-size-sm);
-		color: var(--color-text-muted);
-		line-height: 1.5;
-		font-weight: 500;
-	}
-
-	@media (max-width: 1024px) {
-		.matrix {
-			width: 600px;
-			height: 600px;
-		}
-
-		.y-axis {
-			height: 600px;
-		}
-
-		.x-axis {
-			width: 600px;
-		}
-
-		.quadrant-label {
-			min-width: 140px;
-			max-width: 180px;
-			padding: var(--space-3) var(--space-4);
-		}
-
-		.legend-items {
-			grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-		}
-	}
-
-	@media (max-width: 768px) {
-		.matrix-container {
-			gap: var(--space-6);
-		}
-
-		.matrix {
-			width: 500px;
-			height: 500px;
-		}
-
-		.y-axis {
-			height: 500px;
-		}
-
-		.x-axis {
-			width: 500px;
-		}
-
-		.matrix-wrapper {
-			padding: var(--space-3);
-		}
-
-		.axis-label {
-			font-size: var(--font-size-sm);
-		}
-
-		.quadrant-label {
-			padding: var(--space-2) var(--space-3);
-			min-width: 100px;
-		}
-
-		.quadrant-name {
-			font-size: var(--font-size-sm);
-		}
-
-		.quadrant-description {
-			font-size: var(--font-size-xs);
-		}
-
-		.feature-dot {
-			width: 32px;
-			height: 32px;
-		}
-
-		.matrix-legend {
-			padding: var(--space-4);
-		}
-
-		.legend-items {
-			grid-template-columns: 1fr;
-			gap: var(--space-3);
-		}
-
-		.legend-item {
-			padding: var(--space-3);
-		}
-	}
-
-	@media (max-width: 600px) {
-		.matrix {
-			width: 400px;
-			height: 400px;
-		}
-
-		.y-axis {
-			height: 400px;
-			font-size: var(--font-size-sm);
-		}
-
-		.x-axis {
-			width: 400px;
-			font-size: var(--font-size-sm);
-		}
-
-		.quadrant-label {
-			padding: var(--space-2);
-			min-width: 80px;
-			font-size: var(--font-size-xs);
-		}
-
-		.feature-dot {
-			width: 28px;
-			height: 28px;
-		}
-	}
-
-	@media (max-width: 480px) {
-		.matrix {
-			width: 320px;
-			height: 320px;
-		}
-
-		.y-axis {
-			height: 320px;
-		}
-
-		.x-axis {
-			width: 320px;
-		}
-
-		.matrix-wrapper {
-			padding: var(--space-2);
-		}
-
-		.matrix-container-inner {
-			gap: var(--space-2);
-		}
-	}
+  .matrix {
+    display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:18px;
+    font-variant-numeric:tabular-nums;
+  }
+  section {
+    min-width:0;padding:clamp(16px,2vw,28px);background:#fff;border:1px solid var(--line);
+    border-radius:16px;color:var(--ink);
+  }
+  h2 {margin:0;font-size:19px;letter-spacing:-.035em}
+  p,.hint {margin:7px 0 0;font-size:13px;color:var(--muted);line-height:1.5}
+  .plot {
+    margin:24px 0 18px;display:grid;align-items:stretch;
+    grid-template-columns:16px 26px minmax(0,1fr);
+    grid-template-rows:clamp(310px,33vw,440px) 26px 18px;
+    font-size:12px;color:var(--muted);text-align:center;
+  }
+  .ylabel,.xlabel {font-weight:600;color:var(--ink);font-size:13px;align-self:center}
+  .ylabel {writing-mode:vertical-rl;transform:rotate(180deg)}
+  .xlabel,.xticks {grid-column:3}
+  .ticks,.xticks {display:grid;place-items:center}
+  .ticks {grid-template-rows:repeat(5,1fr)}
+  .xticks,.grid {grid-template-columns:repeat(5,minmax(0,1fr))}
+  .grid {
+    display:grid;grid-template-rows:repeat(5,minmax(0,1fr));gap:1px;
+    background:var(--line);border:1px solid var(--line);border-radius:10px;
+  }
+  .slot {background:#fbfcff;display:grid;place-items:center;position:relative;min-width:0}
+  .slot:first-child {border-top-left-radius:9px}
+  .slot:nth-child(5) {border-top-right-radius:9px}
+  .slot:nth-child(21) {border-bottom-left-radius:9px}
+  .slot:last-child {border-bottom-right-radius:9px}
+  .prime,.swatch {background:#e5edff}
+  .slot.over {background:#d2dfff;box-shadow:inset 0 0 0 2px var(--blue)}
+  .index,.dot {
+    display:grid;place-items:center;border-radius:50%;background:#dee6f8;color:#29458b;
+    font-weight:650;font-size:13px;border:0;
+  }
+  .dot {
+    min-height:0;width:min(40px,85%);aspect-ratio:1;padding:0;position:relative;
+    cursor:grab;box-shadow:0 0 0 2px white,0 2px 7px #223a782a;
+    transition:box-shadow .16s;
+  }
+  .dot[aria-expanded] {cursor:pointer}
+  .index {width:30px;height:30px;font-size:12px}
+  .index.high,.dot.high {background:var(--blue);color:white}
+  .dot:hover,.dot.lit,.dot:focus-visible {
+    box-shadow:0 0 0 2px white,0 0 0 4px var(--blue);
+    background:var(--ink);color:white;z-index:1;
+  }
+  .more {
+    position:absolute;top:-5px;right:-4px;padding:2px 4px;
+    background:var(--ink);color:white;border-radius:10px;font-size:10px;
+  }
+  .swatch {display:inline-block;width:12px;height:12px;border:1px solid #b5c9f7;border-radius:3px;vertical-align:-1px;margin-right:4px}
+  .hint {min-height:20px;overflow-wrap:anywhere}
+  .hint strong {color:var(--ink)}
+  .entries,.cluster {margin-top:18px;max-height:540px;overflow:auto;scrollbar-width:thin}
+  .cluster {font-size:14px;max-height:240px}
+  .cluster>strong {display:block;margin-bottom:8px}
+  .rank {
+    display:grid;grid-template-columns:30px minmax(0,1fr) 26px;column-gap:12px;
+    width:100%;padding:12px 4px;text-align:left;white-space:normal;background:white;border:0;border-radius:0;
+    box-shadow:none;border-top:1px solid var(--line);font-weight:400;color:var(--ink);
+  }
+  .entry {display:grid;min-width:0;overflow-wrap:anywhere;gap:4px}
+  .entry strong {font-weight:600;font-size:14px;line-height:1.3}
+  .entry small {font-size:12px;line-height:1.4;color:var(--muted)}
+  .rank b {text-align:right;font-size:17px;font-weight:600}
+  .sr-score {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .rank:hover,.rank.lit {background:#f1f5fe}
+  .rank:focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
+  .empty {margin-top:30px}
+  @media(max-width:850px) {
+    .matrix {grid-template-columns:minmax(0,1fr)}
+    .entries {max-height:none}
+    .plot {grid-template-rows:clamp(255px,72vw,385px) 26px 18px}
+  }
+  @media(max-width:470px){
+    .plot {grid-template-columns:14px 19px minmax(0,1fr)}
+    .rank {column-gap:8px;padding-inline:0}
+    .dot {font-size:12px}
+  }
+  @media print {
+    .matrix {display:block}
+    .chart,.rank {break-inside:avoid}
+    .entries {max-height:none;overflow:visible}
+  }
+  @media(prefers-reduced-motion:reduce) {.dot {transition:none}}
 </style>

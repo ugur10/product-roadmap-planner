@@ -1,430 +1,149 @@
 <script lang="ts">
-	import type { Feature, Priority, Status, Category, ImpactScore, EffortScore } from '../types.js';
-	import { featuresStore } from '../stores/features.svelte.js';
-	import { getDefaultMatrixPosition, updateFeaturePriority } from '../utils/matrix.js';
+	import { untrack } from 'svelte';
+	import { quarter, quarterEnd, score, todayISO, type Feature } from '../plan';
+	import { statuses, priorities, categories, qName } from '../ui';
 
-	interface Props {
-		feature?: Feature | null;
+	type Props = {
+		feature: Feature;
+		creating: boolean;
+		onSave: (item: Feature) => void;
+		onDelete: () => void;
 		onClose: () => void;
-		onSave?: (feature: Feature) => void;
-	}
+	};
+	let { feature, creating, onSave, onDelete, onClose }: Props = $props();
 
-	let { feature = null, onClose, onSave }: Props = $props();
+	// The dialog remounts per edit. Cancel must leave the original item untouched.
+	let draft = $state(untrack(() => ({
+		...feature,
+		assignee: feature.assignee ?? '',
+		dueDate: feature.dueDate ?? '',
+		matrix: { impact: feature.matrix?.impact ?? 3, effort: feature.matrix?.effort ?? 3 }
+	})));
+	const current = quarter(todayISO());
+	const ratings = [1, 2, 3, 4, 5] as const;
+	let titleInput: HTMLInputElement;
 
-	let title = $state(feature?.title || '');
-	let description = $state(feature?.description || '');
-	let priority = $state<Priority>(feature?.priority || 'medium');
-	let status = $state<Status>(feature?.status || 'planning');
-	let category = $state<Category>(feature?.category || 'frontend');
-	let estimatedHours = $state(feature?.estimatedHours || 8);
-	let assignee = $state(feature?.assignee || '');
-	let dueDate = $state(feature?.dueDate || '');
-	let impact = $state<ImpactScore>(feature?.matrix?.impact || 3);
-	let effort = $state<EffortScore>(feature?.matrix?.effort || 3);
-
-	let errors = $state<Record<string, string>>({});
-
-	const priorityOptions: { value: Priority; label: string }[] = [
-		{ value: 'low', label: 'Low' },
-		{ value: 'medium', label: 'Medium' },
-		{ value: 'high', label: 'High' },
-		{ value: 'critical', label: 'Critical' }
-	];
-
-	const statusOptions: { value: Status; label: string }[] = [
-		{ value: 'planning', label: 'Planning' },
-		{ value: 'in_progress', label: 'In Progress' },
-		{ value: 'testing', label: 'Testing' },
-		{ value: 'completed', label: 'Completed' },
-		{ value: 'on_hold', label: 'On Hold' }
-	];
-
-	const categoryOptions: { value: Category; label: string }[] = [
-		{ value: 'frontend', label: 'Frontend' },
-		{ value: 'backend', label: 'Backend' },
-		{ value: 'infrastructure', label: 'Infrastructure' },
-		{ value: 'design', label: 'Design' },
-		{ value: 'research', label: 'Research' },
-		{ value: 'other', label: 'Other' }
-	];
-
-	function validate(): boolean {
-		errors = {};
-
-		if (!title.trim()) {
-			errors.title = 'Title is required';
+	function submit(event: SubmitEvent) {
+		event.preventDefault();
+		if (!draft.title.trim()) {
+			titleInput.setCustomValidity('Enter a feature title.');
+			titleInput.reportValidity();
+			return;
 		}
-
-		if (!description.trim()) {
-			errors.description = 'Description is required';
-		}
-
-		if (estimatedHours <= 0) {
-			errors.estimatedHours = 'Estimated hours must be greater than 0';
-		}
-
-		if (dueDate && new Date(dueDate) < new Date()) {
-			errors.dueDate = 'Due date cannot be in the past';
-		}
-
-		return Object.keys(errors).length === 0;
-	}
-
-	function handleSubmit() {
-		if (!validate()) return;
-
-		const featureData = {
-			title: title.trim(),
-			description: description.trim(),
-			priority,
-			status,
-			category,
-			estimatedHours,
-			assignee: assignee.trim() || undefined,
-			dueDate: dueDate || undefined,
-			matrix: { impact, effort }
-		};
-
-		let savedFeature: Feature;
-
-		if (feature) {
-			// Update existing feature
-			savedFeature = featuresStore.updateFeature(feature.id, featureData)!;
-		} else {
-			// Create new feature
-			savedFeature = featuresStore.addFeature(featureData);
-		}
-
-		onSave?.(savedFeature);
-		onClose();
-	}
-
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			onClose();
-		}
+		const { impact, effort } = draft.matrix;
+		const keepPosition = feature.matrix?.impact === impact && feature.matrix?.effort === effort;
+		onSave({
+			...draft,
+			title: draft.title.trim(),
+			assignee: draft.assignee.trim() || undefined,
+			dueDate: draft.dueDate || undefined,
+			matrix: keepPosition ? { ...feature.matrix, impact, effort } : { impact, effort },
+			updatedAt: new Date().toISOString()
+		});
 	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
-<div
-	class="modal-overlay"
-	onclick={(e) => e.target === e.currentTarget && onClose()}
-	onkeydown={(e) => e.key === 'Escape' && onClose()}
-	role="dialog"
-	aria-modal="true"
-	tabindex="-1"
->
-	<div class="modal" role="document">
-		<div class="modal-header">
-			<h2>{feature ? 'Edit Feature' : 'Add New Feature'}</h2>
-			<button class="btn-close" onclick={onClose} aria-label="Close">×</button>
-		</div>
-
-		<form
-			class="modal-body"
-			onsubmit={(e) => {
-				e.preventDefault();
-				handleSubmit();
-			}}
-		>
-			<div class="form-group">
-				<label for="title">Title *</label>
-				<input
-					id="title"
-					type="text"
-					bind:value={title}
-					class:error={errors.title}
-					placeholder="Enter feature title"
-					required
-				/>
-				{#if errors.title}
-					<span class="error-message">{errors.title}</span>
-				{/if}
-			</div>
-
-			<div class="form-group">
-				<label for="description">Description *</label>
-				<textarea
-					id="description"
-					bind:value={description}
-					class:error={errors.description}
-					placeholder="Describe the feature in detail"
-					rows="3"
-					required
-				></textarea>
-				{#if errors.description}
-					<span class="error-message">{errors.description}</span>
-				{/if}
-			</div>
-
-			<div class="form-row">
-				<div class="form-group">
-					<label for="priority">Priority</label>
-					<select id="priority" bind:value={priority}>
-						{#each priorityOptions as option}
-							<option value={option.value}>{option.label}</option>
-						{/each}
-					</select>
-				</div>
-
-				<div class="form-group">
-					<label for="status">Status</label>
-					<select id="status" bind:value={status}>
-						{#each statusOptions as option}
-							<option value={option.value}>{option.label}</option>
-						{/each}
-					</select>
-				</div>
-
-				<div class="form-group">
-					<label for="category">Category</label>
-					<select id="category" bind:value={category}>
-						{#each categoryOptions as option}
-							<option value={option.value}>{option.label}</option>
-						{/each}
-					</select>
-				</div>
-			</div>
-
-			<div class="form-row">
-				<div class="form-group">
-					<label for="estimatedHours">Estimated Hours *</label>
-					<input
-						id="estimatedHours"
-						type="number"
-						bind:value={estimatedHours}
-						class:error={errors.estimatedHours}
-						min="1"
-						step="0.5"
-						required
-					/>
-					{#if errors.estimatedHours}
-						<span class="error-message">{errors.estimatedHours}</span>
-					{/if}
-				</div>
-
-				<div class="form-group">
-					<label for="assignee">Assignee</label>
-					<input
-						id="assignee"
-						type="text"
-						bind:value={assignee}
-						placeholder="Enter assignee name"
-					/>
-				</div>
-			</div>
-
-			<div class="form-group">
-				<label for="dueDate">Due Date</label>
-				<input id="dueDate" type="date" bind:value={dueDate} class:error={errors.dueDate} />
-				{#if errors.dueDate}
-					<span class="error-message">{errors.dueDate}</span>
-				{/if}
-			</div>
-
-			<div class="form-section">
-				<h4>Priority Matrix</h4>
-				<p class="form-section-desc">Impact and effort scores for strategic prioritization</p>
-
-				<div class="form-row">
-					<div class="form-group">
-						<label for="impact">Impact (1-5)</label>
-						<select id="impact" bind:value={impact}>
-							<option value={1}>1 - Minimal</option>
-							<option value={2}>2 - Low</option>
-							<option value={3}>3 - Medium</option>
-							<option value={4}>4 - High</option>
-							<option value={5}>5 - Critical</option>
-						</select>
-						<span class="field-hint">How much business value will this create?</span>
-					</div>
-
-					<div class="form-group">
-						<label for="effort">Effort (1-5)</label>
-						<select id="effort" bind:value={effort}>
-							<option value={1}>1 - Minimal</option>
-							<option value={2}>2 - Low</option>
-							<option value={3}>3 - Medium</option>
-							<option value={4}>4 - High</option>
-							<option value={5}>5 - Extensive</option>
-						</select>
-						<span class="field-hint">How much time and resources will this require?</span>
-					</div>
-				</div>
-			</div>
-
-			<div class="modal-footer">
-				<button type="button" class="btn btn-secondary" onclick={onClose}> Cancel </button>
-				<button type="submit" class="btn btn-primary">
-					{feature ? 'Update' : 'Create'} Feature
-				</button>
-			</div>
-		</form>
+<form onsubmit={submit}>
+	<h2>{creating ? 'Add feature' : 'Edit feature'}</h2>
+	<label>Title
+		<input required bind:this={titleInput} bind:value={draft.title}
+			oninput={() => titleInput.setCustomValidity('')} />
+	</label>
+	<div class="basics">
+		<label>Status
+			<select bind:value={draft.status}>
+				{#each Object.entries(statuses) as [value, label]}
+					<option {value}>{label}</option>
+				{/each}
+			</select>
+		</label>
+		<label>Hours
+			<input type="number" min="0.01" step="any" max={Number.MAX_SAFE_INTEGER} required
+				inputmode="decimal" bind:value={draft.estimatedHours} />
+		</label>
+		<label class="owner">Owner
+			<input bind:value={draft.assignee} placeholder="Unassigned" />
+		</label>
 	</div>
-</div>
+	<div class="schedule">
+		<label>Due date
+			<input type="date" min="0001-01-01" max="9999-12-31" bind:value={draft.dueDate} />
+		</label>
+		<div class="dates">
+			{#each [current, current + 1] as period}
+				{@const end = quarterEnd(period)}
+				<button type="button" title={'Set due date to ' + end}
+					aria-pressed={draft.dueDate === end}
+					onclick={() => draft.dueDate = end}>{qName(period)}</button>
+			{/each}
+			<button type="button" aria-pressed={!draft.dueDate}
+				onclick={() => draft.dueDate = ''}>Backlog</button>
+		</div>
+	</div>
+	<label>Notes
+		<textarea rows="2" bind:value={draft.description}></textarea>
+	</label>
+	<details>
+		<summary>Priority and scoring <span>Score {score(draft)}</span></summary>
+		<div class="ratings">
+			<label>Priority
+				<select bind:value={draft.priority}>
+					{#each Object.entries(priorities) as [value, label]}
+						<option {value}>{label}</option>
+					{/each}
+				</select>
+			</label>
+			<label>Category
+				<select bind:value={draft.category}>
+					{#each Object.entries(categories) as [value, label]}
+						<option {value}>{label}</option>
+					{/each}
+				</select>
+			</label>
+			<label>Impact
+				<select bind:value={draft.matrix.impact}>
+					{#each ratings as value}<option {value}>{value}</option>{/each}
+				</select>
+			</label>
+			<label>Effort
+				<select bind:value={draft.matrix.effort}>
+					{#each ratings as value}<option {value}>{value}</option>{/each}
+				</select>
+			</label>
+		</div>
+		<p>Rate each from 1 (low) to 5 (high). The score is twice the impact minus the effort.</p>
+	</details>
+	<div class="actions">
+		{#if !creating}
+			<button class="danger" type="button" onclick={onDelete}>Delete</button>
+		{/if}
+		<button class="quiet" type="button" onclick={onClose}>Cancel</button>
+		<button class="primary" type="submit">{creating ? 'Add feature' : 'Save changes'}</button>
+	</div>
+</form>
 
 <style>
-	.modal-overlay {
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		background: rgba(0, 0, 0, 0.5);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 1000;
-		padding: var(--space-4);
-	}
-
-	.modal {
-		background: white;
-		border-radius: var(--radius-lg);
-		box-shadow: var(--shadow-xl);
-		width: 100%;
-		max-width: 600px;
-		max-height: 90vh;
-		overflow: auto;
-	}
-
-	.modal-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: var(--space-6);
-		border-bottom: 1px solid var(--gray-200);
-	}
-
-	.modal-header h2 {
-		margin: 0;
-		font-size: var(--font-size-xl);
-		font-weight: 600;
-	}
-
-	.btn-close {
-		background: none;
-		border: none;
-		font-size: 1.5rem;
-		cursor: pointer;
-		padding: var(--space-2);
-		border-radius: var(--radius);
-		color: var(--color-text-muted);
-		transition: all 0.2s;
-	}
-
-	.btn-close:hover {
-		background: var(--gray-100);
-		color: var(--color-text);
-	}
-
-	.modal-body {
-		padding: var(--space-6);
-	}
-
-	.form-group {
-		margin-bottom: var(--space-4);
-	}
-
-	.form-row {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-		gap: var(--space-4);
-	}
-
-	label {
-		display: block;
-		margin-bottom: var(--space-2);
-		font-weight: 500;
-		color: var(--color-text);
-	}
-
-	input,
-	textarea,
-	select {
-		width: 100%;
-		padding: var(--space-3);
-		border: 1px solid var(--gray-300);
-		border-radius: var(--radius);
-		font-size: var(--font-size-base);
-		transition: border-color 0.2s;
-	}
-
-	input:focus,
-	textarea:focus,
-	select:focus {
-		outline: none;
-		border-color: var(--color-primary);
-		box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-	}
-
-	input.error,
-	textarea.error {
-		border-color: var(--color-danger);
-	}
-
-	.error-message {
-		display: block;
-		margin-top: var(--space-1);
-		font-size: var(--font-size-sm);
-		color: var(--color-danger);
-	}
-
-	.form-section {
-		margin-top: var(--space-6);
-		padding-top: var(--space-4);
-		border-top: 1px solid var(--gray-200);
-	}
-
-	.form-section h4 {
-		margin: 0 0 var(--space-2) 0;
-		font-size: var(--font-size-base);
-		font-weight: 600;
-		color: var(--color-text);
-	}
-
-	.form-section-desc {
-		margin: 0 0 var(--space-4) 0;
-		font-size: var(--font-size-sm);
-		color: var(--color-text-muted);
-		line-height: 1.4;
-	}
-
-	.field-hint {
-		display: block;
-		margin-top: var(--space-1);
-		font-size: var(--font-size-xs);
-		color: var(--color-text-muted);
-		line-height: 1.3;
-	}
-
-	.modal-footer {
-		display: flex;
-		justify-content: flex-end;
-		gap: var(--space-3);
-		margin-top: var(--space-6);
-		padding-top: var(--space-4);
-		border-top: 1px solid var(--gray-200);
-	}
-
-	@media (max-width: 640px) {
-		.modal {
-			margin: var(--space-4);
-		}
-
-		.modal-header,
-		.modal-body {
-			padding: var(--space-4);
-		}
-
-		.form-row {
-			grid-template-columns: 1fr;
-		}
-
-		.modal-footer {
-			flex-direction: column;
-		}
+	form, .basics, .schedule, .ratings { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+	.basics { grid-template-columns: 1fr .65fr 1.25fr; }
+	.ratings { grid-template-columns: 1fr 1fr; }
+	.schedule { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+	label, input, select, textarea { min-width: 0; }
+	input, select, textarea { width: 100%; }
+	textarea { resize: vertical; }
+	.dates { display: flex; gap: 4px; }
+	.dates button { flex: 1; padding: 0 10px; min-height: 40px; font-size: 13px; white-space: nowrap; }
+	.dates [aria-pressed="true"] { background: var(--ink, #263f36); border-color: var(--ink, #263f36); color: white; }
+	details { border-block: 1px solid #19242021; }
+	summary { cursor: pointer; padding-block: 14px; font-size: 14px; font-weight: 600; }
+	summary span { float: right; font-variant-numeric: tabular-nums; }
+	p { font-size: 13px; line-height: 1.5; margin: 10px 0 14px; }
+	.actions { justify-content: end; }
+	.danger { margin-right: auto; }
+	@media (max-width: 550px) {
+		.basics { grid-template-columns: 1.6fr 1fr; }
+		.owner { grid-column: 1 / -1; }
+		.schedule { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+		.dates button, .actions button { padding-inline: 6px; min-height: 44px; }
+		.actions { flex-wrap: wrap; gap: 4px; }
 	}
 </style>
