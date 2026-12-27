@@ -1,240 +1,28 @@
 # Product Roadmap Planner
 
-A lean, professional product roadmap planning tool built with SvelteKit 5. Designed for product managers and development teams who value speed, simplicity, and clean design.
+Decide what fits next quarter. Schedule features, spot overloaded quarters and compare impact against effort.
 
-## ✨ Features
+**[Open the planner](https://ugur10.github.io/product-roadmap-planner/)** · [Mobile view](docs/mobile.png) · [Checks](https://github.com/ugur10/product-roadmap-planner/actions/workflows/planner.yml)
 
-### 🎯 **Strategic Feature Management**
+![A working roadmap showing the backlog, three quarters and a suggested move to stay within capacity](docs/roadmap.png)
 
-- **CRUD Operations**: Add, edit, delete, and organize product features
-- **Priority Scoring**: Automated priority calculation using Impact × Effort matrix
-- **Status Tracking**: Monitor feature progress through development stages
-- **Category Organization**: Organize features by Mobile, Web, API, Infrastructure, Analytics
+## Plan a release
 
-### 📊 **Visual Planning Tools**
+1. Try the Fieldnotes example or choose **Start blank**. Select the plan name to set your quarterly hours.
+2. Add a feature with an estimate and an optional due date. Undated work stays in Backlog. Dragging to a quarter sets its final day. Open the feature to set a precise date.
+3. Review the capacity bars. When a planned feature can move to a later quarter without overloading it, the planner offers a move you can undo.
+4. Use **List** for every date, **Priorities** to compare impact and effort, and **Progress** to review ownership, shipped work and overdue items.
 
-- **Priority Matrix**: Interactive 2D visualization of Impact vs Effort
-- **Quarterly Timeline**: Roadmap view with drag-and-drop feature positioning
-- **Progress Dashboard**: Human-centered PM intelligence with smart insights
-- **Resource Planning**: Effort estimation and resource allocation views
+Capacity includes all scheduled estimates, even shipped or filtered work. It measures the whole quarter, not hours remaining from today. The ranking uses twice the impact rating minus the effort rating, both on a 1–5 scale. Manual priority stays independent.
 
-### 🎯 **PM Intelligence & Analytics**
+## Keep a copy
 
-- **Smart Insights**: Automated risk alerts and actionable recommendations
-- **Team Capacity**: Real-time workload analysis with overload warnings
-- **Momentum Tracking**: Delivery velocity with strong/steady/slow indicators
-- **Executive Summary**: Stakeholder-ready progress narratives
-- **Recent Activity**: Contextual timeline of feature updates
-- **High-Impact Focus**: Business value tracking for critical features
+The planner stores one active plan in this browser. **File → Download backup** saves a JSON copy you can import on another device. Import checks every feature before asking to replace your plan. Export CSV for spreadsheets or print the current view.
 
-### 💾 **Data Management**
+There is no account or cloud sync. Clearing site data removes local saves. Anyone with access to this browser profile can read them.
 
-- **Local Storage**: Automatic data persistence in browser
-- **JSON Export/Import**: Share roadmaps and backup data
-- **Sample Data**: Pre-loaded examples for quick exploration
+## Development
 
-### 🎨 **Modern UI/UX**
+Use Node.js 22.14+ and npm. Run `npm ci` and `npm run dev` to start locally. Run `npm run check`, `npm run test:run` and `npm run build` to verify the SvelteKit project.
 
-- **Professional Design**: Clean, enterprise-ready interface
-- **Responsive Layout**: Optimized for desktop, tablet, and mobile
-- **Dark Mode Ready**: CSS custom properties for theming
-- **Accessibility**: WCAG-compliant with keyboard navigation
-
-## 🚀 Quick Start
-
-### Prerequisites
-
-- **Node.js** 18+ or **Bun** 1.0+
-- Modern web browser with ES2022 support
-
-### Installation
-
-```bash
-# Clone the repository
-git clone <repository-url>
-cd product-roadmap-planner
-
-# Install dependencies
-bun install
-# or
-npm install
-
-# Start development server
-bun dev
-# or
-npm run dev
-```
-
-Visit `http://localhost:5173` to see the application.
-
-## 🏗️ Tech Stack
-
-- **Framework**: SvelteKit 5 with Svelte 5 runes
-- **Language**: TypeScript for type safety
-- **Styling**: Lean CSS with Custom Properties (no preprocessors)
-- **Build Tool**: Vite for lightning-fast development
-- **Package Manager**: Bun for speed
-- **Code Quality**: ESLint + Prettier
-
-## ⚡ Performance First
-
-- **No SASS/SCSS** - Pure CSS for faster builds
-- **Minimal dependencies** - Only what's essential
-- **System fonts** - No web font loading delays
-- **Fast dev server** - Starts in <1 second
-- **Lean bundle** - Optimized for performance
-
-## 📁 Project Structure
-
-```
-src/
-├── lib/
-│   ├── styles/          # Lean CSS with custom properties
-│   └── assets/          # Static assets
-├── routes/
-│   ├── +layout.svelte   # Clean application layout
-│   ├── +page.svelte     # Professional dashboard
-│   ├── matrix/          # Priority Matrix view
-│   ├── timeline/        # Timeline view
-│   └── progress/        # Progress Dashboard with PM intelligence
-└── app.html             # HTML template
-```
-
-## 🎨 Design System
-
-Clean, professional design inspired by modern corporate tools:
-
-- **Colors**: Neutral grays with subtle blue accents
-- **Typography**: System fonts for optimal performance
-- **Spacing**: 4px, 8px, 16px, 24px scale for consistency
-- **Components**: Minimal, functional UI components
-- **Mobile-first**: Responsive without bloat
-
-## 📊 Data Model
-
-### Feature Entity
-
-```typescript
-interface Feature {
-	id: string; // Unique identifier
-	title: string; // Feature name
-	description: string; // Detailed description
-	impact: number; // Impact score (1-10)
-	effort: number; // Effort estimate (1-10)
-	category: FeatureCategory; // Mobile | Web | API | Infrastructure | Analytics
-	status: FeatureStatus; // Planned | In Progress | Completed | On Hold
-	quarter: string; // Target quarter (e.g., "2024-Q1")
-	owner: string; // Responsible person/team
-	createdAt: Date; // Creation timestamp
-}
-```
-
-### Priority Calculation
-
-Priority Score = `(Impact × 2 + (11 - Effort)) / 3`
-
-This algorithm prioritizes high-impact, low-effort features while maintaining balance.
-
-## 🔧 Development
-
-### Available Scripts
-
-```bash
-# Development
-bun dev              # Start dev server
-bun dev --open       # Start dev server and open browser
-
-# Building
-bun run build        # Create production build
-bun run preview      # Preview production build
-
-# Code Quality
-bun run lint         # Run ESLint
-bun run format       # Format code with Prettier
-bun run check        # Type check with svelte-check
-```
-
-### Code Style
-
-- **TypeScript**: Strict mode enabled with comprehensive type checking
-- **ESLint**: Configured for SvelteKit with recommended rules
-- **Prettier**: Consistent code formatting across the project
-- **Conventional Commits**: Structured commit messages for clear history
-
-## 🎯 Roadmap
-
-### Current Version: Phase 2C Complete (v0.4.0)
-
-✅ Project setup and basic layout
-✅ Professional design system
-✅ Routing structure
-✅ Complete feature management system (CRUD, filtering, search)
-✅ Interactive priority matrix with drag-and-drop
-✅ Quarterly timeline visualization with drag-and-drop
-✅ **NEW**: Human-centered progress dashboard with PM intelligence
-✅ Performance-optimized architecture (no SASS/SCSS)
-
-### Development Progress
-
-**Phase 1: Core Functionality** ✅ **COMPLETED**
-
-- ✅ Feature CRUD operations with forms
-- ✅ Local storage integration
-- ✅ Basic filtering and search
-
-**Phase 2: Visual Tools** ✅ **COMPLETED**
-
-- ✅ **Phase 2A**: Interactive priority matrix with drag-and-drop
-- ✅ **Phase 2B**: Quarterly timeline visualization with drag-and-drop
-- ✅ **Phase 2C**: Human-centered progress dashboard with smart PM insights
-
-**Phase 3: Testing & Quality Assurance** 🚧 **HIGH PRIORITY**
-
-- [ ] Set up comprehensive testing framework (Vitest + @testing-library/svelte)
-- [ ] Unit tests for feature store CRUD operations and state management
-- [ ] Component tests for FeatureForm, FeatureCard, FilterBar, and modals
-- [ ] Integration tests for drag-and-drop functionality (matrix & timeline)
-- [ ] Tests for priority calculations, quarter grouping, and date logic
-- [ ] E2E tests with Playwright for critical user flows
-
-**Phase 4: Advanced Features**
-
-- [ ] JSON export/import functionality
-- [ ] Advanced filtering and sorting
-- [ ] Responsive design optimization
-
-**Phase 5: Polish & Enhancement**
-
-- [ ] Performance optimization
-- [ ] Accessibility improvements
-- [ ] Additional export formats (PDF, CSV)
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/amazing-feature`
-3. Commit changes: `git commit -m 'feat: add amazing feature'`
-4. Push to branch: `git push origin feature/amazing-feature`
-5. Open a Pull Request
-
-### Development Guidelines
-
-- Follow the existing code style and conventions
-- Add TypeScript types for new features
-- Include responsive design considerations
-- Test functionality across different browsers
-- Update documentation for new features
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- Built with [SvelteKit](https://kit.svelte.dev/) and [Svelte 5](https://svelte.dev/)
-- Design inspired by modern product management tools
-- Icons and typography from Google Fonts and system fonts
-
----
-
-**Made with ❤️ for product teams worldwide**
+The [workflow](.github/workflows/planner.yml) tests the production build in Chrome at four screen widths before publishing to GitHub Pages. For the same browser checks locally, install Chrome, then run `BASE_PATH=/product-roadmap-planner npm run build && node tests/browser.mjs`.
