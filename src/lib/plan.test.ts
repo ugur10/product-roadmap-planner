@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { blankPlan, examplePlan, quarter, quarterEnd, readPlan, score, todayISO, toCSV } from './plan';
+import {
+	blankPlan,
+	examplePlan,
+	quarter,
+	quarterEnd,
+	readPlan,
+	score,
+	todayISO,
+	toCSV
+} from './plan';
 
 const example = examplePlan(new Date(2026, 11, 27));
 const item = example.features[0];
@@ -69,9 +78,16 @@ describe('Backup and restore', () => {
 
 	it('reports the failing row even when the preceding items are valid', () => {
 		for (const invalid of [
-			{ title: ' ' }, { dueDate: '2027-02-29' }, { estimatedHours: -1 }, { status: 'invalid' },
-			{ category: [] }, { priority: 'invalid' }, { createdAt: 'today' }, { assignee: 42 },
-			{ matrix: { impact: 8, effort: 2 } }, { matrix: { impact: 2, effort: 3.5 } }
+			{ title: ' ' },
+			{ dueDate: '2027-02-29' },
+			{ estimatedHours: -1 },
+			{ status: 'invalid' },
+			{ category: [] },
+			{ priority: 'invalid' },
+			{ createdAt: 'today' },
+			{ assignee: 42 },
+			{ matrix: { impact: 8, effort: 2 } },
+			{ matrix: { impact: 2, effort: 3.5 } }
 		]) {
 			const json = JSON.stringify([item, { ...item, id: 'second', ...invalid }]);
 			expect(() => readPlan(json)).toThrowError(/Item 2/);

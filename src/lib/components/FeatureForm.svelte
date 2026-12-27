@@ -13,12 +13,14 @@
 	let { feature, creating, onSave, onDelete, onClose }: Props = $props();
 
 	// The dialog remounts per edit. Cancel must leave the original item untouched.
-	let draft = $state(untrack(() => ({
-		...feature,
-		assignee: feature.assignee ?? '',
-		dueDate: feature.dueDate ?? '',
-		matrix: { impact: feature.matrix?.impact ?? 3, effort: feature.matrix?.effort ?? 3 }
-	})));
+	let draft = $state(
+		untrack(() => ({
+			...feature,
+			assignee: feature.assignee ?? '',
+			dueDate: feature.dueDate ?? '',
+			matrix: { impact: feature.matrix?.impact ?? 3, effort: feature.matrix?.effort ?? 3 }
+		}))
+	);
 	const current = quarter(todayISO());
 	const ratings = [1, 2, 3, 4, 5] as const;
 	let titleInput: HTMLInputElement;
@@ -45,67 +47,91 @@
 
 <form onsubmit={submit}>
 	<h2>{creating ? 'Add feature' : 'Edit feature'}</h2>
-	<label>Title
-		<input required bind:this={titleInput} bind:value={draft.title}
-			oninput={() => titleInput.setCustomValidity('')} />
+	<label
+		>Title
+		<input
+			required
+			bind:this={titleInput}
+			bind:value={draft.title}
+			oninput={() => titleInput.setCustomValidity('')}
+		/>
 	</label>
 	<div class="basics">
-		<label>Status
+		<label
+			>Status
 			<select bind:value={draft.status}>
 				{#each Object.entries(statuses) as [value, label]}
 					<option {value}>{label}</option>
 				{/each}
 			</select>
 		</label>
-		<label>Hours
-			<input type="number" min="0.01" step="any" max={Number.MAX_SAFE_INTEGER} required
-				inputmode="decimal" bind:value={draft.estimatedHours} />
+		<label
+			>Hours
+			<input
+				type="number"
+				min="0.01"
+				step="any"
+				max={Number.MAX_SAFE_INTEGER}
+				required
+				inputmode="decimal"
+				bind:value={draft.estimatedHours}
+			/>
 		</label>
-		<label class="owner">Owner
+		<label class="owner"
+			>Owner
 			<input bind:value={draft.assignee} placeholder="Unassigned" />
 		</label>
 	</div>
 	<div class="schedule">
-		<label>Due date
+		<label
+			>Due date
 			<input type="date" min="0001-01-01" max="9999-12-31" bind:value={draft.dueDate} />
 		</label>
 		<div class="dates">
 			{#each [current, current + 1] as period}
-				
-				<button type="button" title={'Set due date to ' + quarterEnd(period)}
+				<button
+					type="button"
+					title={'Set due date to ' + quarterEnd(period)}
 					aria-pressed={draft.dueDate === quarterEnd(period)}
-					onclick={() => draft.dueDate = quarterEnd(period)}>{qName(period)}</button>
+					onclick={() => (draft.dueDate = quarterEnd(period))}>{qName(period)}</button
+				>
 			{/each}
-			<button type="button" aria-pressed={!draft.dueDate}
-				onclick={() => draft.dueDate = ''}>Backlog</button>
+			<button type="button" aria-pressed={!draft.dueDate} onclick={() => (draft.dueDate = '')}
+				>Backlog</button
+			>
 		</div>
 	</div>
-	<label>Notes
+	<label
+		>Notes
 		<textarea rows="2" bind:value={draft.description}></textarea>
 	</label>
 	<details>
 		<summary>Priority and scoring <span>Score {score(draft)}</span></summary>
 		<div class="ratings">
-			<label>Priority
+			<label
+				>Priority
 				<select bind:value={draft.priority}>
 					{#each Object.entries(priorities) as [value, label]}
 						<option {value}>{label}</option>
 					{/each}
 				</select>
 			</label>
-			<label>Category
+			<label
+				>Category
 				<select bind:value={draft.category}>
 					{#each Object.entries(categories) as [value, label]}
 						<option {value}>{label}</option>
 					{/each}
 				</select>
 			</label>
-			<label>Impact
+			<label
+				>Impact
 				<select bind:value={draft.matrix.impact}>
 					{#each ratings as value}<option {value}>{value}</option>{/each}
 				</select>
 			</label>
-			<label>Effort
+			<label
+				>Effort
 				<select bind:value={draft.matrix.effort}>
 					{#each ratings as value}<option {value}>{value}</option>{/each}
 				</select>
@@ -123,27 +149,97 @@
 </form>
 
 <style>
-	form, .basics, .schedule, .ratings { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
-	.basics { grid-template-columns: 1fr .65fr 1.25fr; }
-	.ratings { grid-template-columns: 1fr 1fr; }
-	.schedule { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
-	label, input, select, textarea { min-width: 0; }
-	input, select, textarea { width: 100%; }
-	textarea { resize: vertical; }
-	.dates { display: flex; gap: 4px; }
-	.dates button { flex: 1; padding: 0 10px; min-height: 40px; font-size: 13px; white-space: nowrap; }
-	.dates [aria-pressed="true"] { background: var(--ink, #263f36); border-color: var(--ink, #263f36); color: white; }
-	details { border-block: 1px solid #19242021; }
-	summary { cursor: pointer; padding-block: 14px; font-size: 14px; font-weight: 600; }
-	summary span { float: right; font-variant-numeric: tabular-nums; }
-	p { font-size: 13px; line-height: 1.5; margin: 10px 0 14px; }
-	.actions { justify-content: end; }
-	.danger { margin-right: auto; }
+	form,
+	.basics,
+	.schedule,
+	.ratings {
+		display: grid;
+		gap: 14px;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.basics {
+		grid-template-columns: 1fr 0.65fr 1.25fr;
+	}
+	.ratings {
+		grid-template-columns: 1fr 1fr;
+	}
+	.schedule {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+	}
+	label,
+	input,
+	select,
+	textarea {
+		min-width: 0;
+	}
+	input,
+	select,
+	textarea {
+		width: 100%;
+	}
+	textarea {
+		resize: vertical;
+	}
+	.dates {
+		display: flex;
+		gap: 4px;
+	}
+	.dates button {
+		flex: 1;
+		padding: 0 10px;
+		min-height: 40px;
+		font-size: 13px;
+		white-space: nowrap;
+	}
+	.dates [aria-pressed='true'] {
+		background: var(--ink, #263f36);
+		border-color: var(--ink, #263f36);
+		color: white;
+	}
+	details {
+		border-block: 1px solid #19242021;
+	}
+	summary {
+		cursor: pointer;
+		padding-block: 14px;
+		font-size: 14px;
+		font-weight: 600;
+	}
+	summary span {
+		float: right;
+		font-variant-numeric: tabular-nums;
+	}
+	p {
+		font-size: 13px;
+		line-height: 1.5;
+		margin: 10px 0 14px;
+	}
+	.actions {
+		justify-content: end;
+	}
+	.danger {
+		margin-right: auto;
+	}
 	@media (max-width: 550px) {
-		.basics { grid-template-columns: 1.6fr 1fr; }
-		.owner { grid-column: 1 / -1; }
-		.schedule { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-		.dates button, .actions button { padding-inline: 6px; min-height: 44px; }
-		.actions { flex-wrap: wrap; gap: 4px; }
+		.basics {
+			grid-template-columns: 1.6fr 1fr;
+		}
+		.owner {
+			grid-column: 1 / -1;
+		}
+		.schedule {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 6px;
+		}
+		.dates button,
+		.actions button {
+			padding-inline: 6px;
+			min-height: 44px;
+		}
+		.actions {
+			flex-wrap: wrap;
+			gap: 4px;
+		}
 	}
 </style>
