@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SvelteMap } from 'svelte/reactivity';
 	import { score, type Feature } from '../plan';
 	import { statuses, formatHours } from '../ui';
 	import type { ImpactScore, EffortScore } from '../types';
@@ -24,7 +25,7 @@
 		)
 	);
 	const groups = $derived.by(() => {
-		const map = new Map<number, number[]>();
+		const map = new SvelteMap<number, number[]>();
 		ranked.forEach((item, index) => {
 			const key = position(item);
 			if (!map.has(key)) map.set(key, []);

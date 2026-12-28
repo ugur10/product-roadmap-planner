@@ -21,7 +21,7 @@
 <svg class="trail" aria-hidden="true" viewBox="0 0 540 150" fill="none">
 	<defs>
 		<g id="peak"
-			>{#each Array(32) as _, i (i)}<path
+			>{#each Array.from({ length: 32 }, (_, index) => index) as i (i)}<path
 					d={contour(i)}
 					stroke="#8faadc"
 					stroke-width={i % 4 === 0 ? 1.15 : 0.74}
@@ -43,7 +43,7 @@
 		stroke-linecap="round"
 		stroke-dasharray="5 6"
 	/>
-	{#each [[68, 119], [187, 99], [311, 68], [409, 43]] as point}
+	{#each [[68, 119], [187, 99], [311, 68], [409, 43]] as point (point[0])}
 		<circle cx={point[0]} cy={point[1]} r="5" stroke="#2a50cf" stroke-width="2.5" fill="white" />
 	{/each}
 	<path d="M409 38V14" stroke="#213b83" stroke-width="2.5" stroke-linecap="round" />

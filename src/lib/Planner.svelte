@@ -302,7 +302,7 @@
 		</div>
 		<div class="tools">
 			<nav aria-label="Views">
-				{#each views as tab}
+				{#each views as tab (tab)}
 					<button aria-pressed={view === tab} onclick={() => selectView(tab)}
 						><Icon name={tab} />{tab}</button
 					>
@@ -329,23 +329,25 @@
 			<div class="filters">
 				<select aria-label="Filter by status" bind:value={status}
 					><option value="">All statuses</option
-					>{#each Object.entries(statuses) as [val, label]}<option value={val}>{label}</option
+					>{#each Object.entries(statuses) as [val, label] (val)}<option value={val}>{label}</option
 						>{/each}</select
 				>
 				<select aria-label="Filter by owner" bind:value={owner}
 					><option value="">All owners</option
-					>{#each [...new Set(plan.features.map((f) => f.assignee || 'Unassigned'))].sort() as person}<option
+					>{#each [...new Set(plan.features.map((f) => f.assignee || 'Unassigned'))].sort() as person (person)}<option
 							>{person}</option
 						>{/each}</select
 				>
 				<select aria-label="Filter by priority" bind:value={priority}
 					><option value="">All priorities</option
-					>{#each Object.entries(priorities) as [val, label]}<option value={val}>{label}</option
+					>{#each Object.entries(priorities) as [val, label] (val)}<option value={val}
+							>{label}</option
 						>{/each}</select
 				>
 				<select aria-label="Filter by category" bind:value={category}
 					><option value="">All categories</option
-					>{#each Object.entries(categories) as [val, label]}<option value={val}>{label}</option
+					>{#each Object.entries(categories) as [val, label] (val)}<option value={val}
+							>{label}</option
 						>{/each}</select
 				>
 			</div>
