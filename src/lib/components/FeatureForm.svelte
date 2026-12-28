@@ -60,7 +60,7 @@
 		<label
 			>Status
 			<select bind:value={draft.status}>
-				{#each Object.entries(statuses) as [value, label]}
+				{#each Object.entries(statuses) as [value, label] (value)}
 					<option {value}>{label}</option>
 				{/each}
 			</select>
@@ -88,7 +88,7 @@
 			<input type="date" min="0001-01-01" max="9999-12-31" bind:value={draft.dueDate} />
 		</label>
 		<div class="dates">
-			{#each [current, current + 1] as period}
+			{#each [current, current + 1] as period (period)}
 				<button
 					type="button"
 					title={'Set due date to ' + quarterEnd(period)}
@@ -111,7 +111,7 @@
 			<label
 				>Priority
 				<select bind:value={draft.priority}>
-					{#each Object.entries(priorities) as [value, label]}
+					{#each Object.entries(priorities) as [value, label] (value)}
 						<option {value}>{label}</option>
 					{/each}
 				</select>
@@ -119,7 +119,7 @@
 			<label
 				>Category
 				<select bind:value={draft.category}>
-					{#each Object.entries(categories) as [value, label]}
+					{#each Object.entries(categories) as [value, label] (value)}
 						<option {value}>{label}</option>
 					{/each}
 				</select>
@@ -127,13 +127,13 @@
 			<label
 				>Impact
 				<select bind:value={draft.matrix.impact}>
-					{#each ratings as value}<option {value}>{value}</option>{/each}
+					{#each ratings as value (value)}<option {value}>{value}</option>{/each}
 				</select>
 			</label>
 			<label
 				>Effort
 				<select bind:value={draft.matrix.effort}>
-					{#each ratings as value}<option {value}>{value}</option>{/each}
+					{#each ratings as value (value)}<option {value}>{value}</option>{/each}
 				</select>
 			</label>
 		</div>

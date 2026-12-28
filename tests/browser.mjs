@@ -135,13 +135,11 @@ try {
 			assert.deepEqual(JSON.parse(backup), await plan());
 			assert.match(await download('Export all features (.csv)'), /Field recording/);
 			const upload = async (contents) =>
-				d
-					.locator('input[type=file]')
-					.setInputFiles({
-						name: 'plan.json',
-						mimeType: 'application/json',
-						buffer: Buffer.from(contents)
-					});
+				d.locator('input[type=file]').setInputFiles({
+					name: 'plan.json',
+					mimeType: 'application/json',
+					buffer: Buffer.from(contents)
+				});
 			await upload('{"features":4}');
 			await d.getByRole('alert').waitFor();
 			assert.deepEqual(JSON.parse(backup), await plan());

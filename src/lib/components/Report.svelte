@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SvelteMap } from 'svelte/reactivity';
 	import type { Feature, Status } from '../types';
 	import { statuses, priorities, due, dateLabel, sumHours, formatHours, type View } from '../ui';
 
@@ -69,7 +70,7 @@
 		features.filter((f) => due(f, today) || f.status === 'on_hold').sort(byDate)
 	);
 	const owners = $derived.by(() => {
-		const groups = new Map<string, Feature[]>();
+		const groups = new SvelteMap<string, Feature[]>();
 		for (const f of features) {
 			if (f.status === 'completed') continue;
 			const name = f.assignee || 'Unassigned';
