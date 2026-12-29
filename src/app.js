@@ -414,12 +414,12 @@ function analytics(fs) {
 	const loads = [...owners]
 		.map(([name, rows]) => ({ name, rows, h: hours(rows) }))
 		.sort((a, b) => b.h - a.h);
-	function segment(f) {
+	function segment(f, totalHours) {
 		const title = f.title + ' · ' + f.estimatedHours + 'h · ' + f.status.replace('_', ' ');
 		return btn(
 			'',
 			() => edit(f),
-			`aria-label="Edit ${esc(title)}" data-hours="${f.estimatedHours}" data-hint="${esc(title)}" style="--segment:${phaseInk[f.status]};flex:${f.estimatedHours} 1 0%"`
+			`aria-label="Edit ${esc(title)}" data-hours="${f.estimatedHours}" data-hint="${esc(title)}" style="--segment:${phaseInk[f.status]};flex:0 0 ${(100 * f.estimatedHours) / totalHours}%"`
 		);
 	}
 	const quarters = [...new Set([now, now + 1, now + 2, ...open.map(period).filter(Boolean)])].sort(
@@ -463,7 +463,7 @@ function analytics(fs) {
 					rows,
 					h
 				}) => `<div class=allocation><div><strong>${esc(name)}</strong><b>${h}h</b></div>
- <div class=scale><div class=stack style="width:${(100 * h) / loads[0].h}%">${rows.map(segment).join('')}</div></div></div>`
+ <div class=scale><div class=stack style="width:${(100 * h) / loads[0].h}%">${rows.map((f) => segment(f, h)).join('')}</div></div></div>`
 			)
 			.join('') || '<p>All work is complete.</p>'
  }

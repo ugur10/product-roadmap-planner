@@ -57,6 +57,31 @@ async function openPage(width) {
 }
 try {
 	await mkdir('docs', { recursive: true });
+	const fractional = await openPage(340);
+	await fractional.emulateMedia({ reducedMotion: 'reduce' });
+	await fractional.evaluate((k) => {
+		const plan = JSON.parse(localStorage.getItem(k));
+		plan.features = plan.features
+			.slice(0, 2)
+			.map((f, i) => ({
+				...f,
+				assignee: i ? 'Anne' : 'Alex',
+				estimatedHours: i ? 0.25 : 1,
+				status: 'planning'
+			}));
+		localStorage.setItem(k, JSON.stringify(plan));
+	}, key);
+	await fractional.reload();
+	await by(fractional, 'Progress').click();
+	const widths = await fractional
+		.locator('.stack button')
+		.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+	assert.equal(widths.length, 2);
+	assert.ok(
+		Math.abs(widths[1] * 4 - widths[0]) < 0.1,
+		'15 minutes should occupy one quarter the width of one hour'
+	);
+	await fractional.context().close();
 	for (const width of [1360, 390, 340, 800]) {
 		console.log('Checking board at', width);
 		const page = await openPage(width);
