@@ -255,7 +255,10 @@ function file() {
 	};
 }
 const period = (f) => (f.dueDate ? quarter(f.dueDate) : 0);
-const hours = (rows) => rows.reduce((a, f) => a + f.estimatedHours, 0);
+// Round calculated hours before comparing decimal estimates with capacity.
+// The original estimates and team settings stay untouched in the saved plan.
+const roundHours = (value) => Number(value.toPrecision(14));
+const hours = (rows) => roundHours(rows.reduce((a, f) => a + f.estimatedHours, 0));
 const paths = {
 	Roadmap: 'M3 4h18v16H3zM9 4v16M15 4v16M3 10h6M9 15h6M15 8h6',
 	Priorities: 'M4 19v-4m5 4v-8m5 8V7m5 12V3',
@@ -314,10 +317,10 @@ function board() {
 						.map((t) => {
 							const work = rows.filter((f) => team(f) === t && f.status !== 'completed'),
 								h = hours(work),
-								limit = cap(t);
+								limit = roundHours(cap(t));
 							if (h > limit && !tip) {
 								const move = work.sort((a, b) => b.estimatedHours - a.estimatedHours)[0];
-								tip = `<aside class=suggestion>${icon('warning')}<span><strong>${esc(t)}</strong> is ${h - limit}h over capacity in Q${(q % 4) + 1} ${Math.floor(q / 4)}</span> ${btn('Move ' + move.title + ' to backlog', () => update(move, { dueDate: undefined }))}</aside>`;
+								tip = `<aside class=suggestion>${icon('warning')}<span><strong>${esc(t)}</strong> is ${roundHours(h - limit)}h over capacity in Q${(q % 4) + 1} ${Math.floor(q / 4)}</span> ${btn('Move ' + move.title + ' to backlog', () => update(move, { dueDate: undefined }))}</aside>`;
 							}
 							return `<div class="load ${h > limit ? 'excess' : ''}" data-load="${h}" data-team="${esc(t)}"><span>${esc(t)}</span><output>${h} / ${limit}h</output><progress aria-label="${esc(t)} hours used" max="${limit}" value="${h}"></progress></div>`;
 						})
@@ -427,11 +430,11 @@ function analytics(fs) {
 	);
 	const distribution = teams()
 		.map((t) => {
-			const limit = cap(t);
+			const limit = roundHours(cap(t));
 			return `<div class=gridline><b>${esc(t)}</b>${quarters
 				.map((q) => {
 					const h = hours(open.filter((f) => team(f) === t && period(f) === q));
-					return `<div class="cell ${h > limit ? 'hot' : ''}" style="--fill:${Math.min(h / limit, 1) * 100}%"><strong>${h}h</strong> / ${limit}h<span>${h > limit ? h - limit + 'h over' : limit - h + 'h free'}</span></div>`;
+					return `<div class="cell ${h > limit ? 'hot' : ''}" style="--fill:${Math.min(h / limit, 1) * 100}%"><strong>${h}h</strong> / ${limit}h<span>${h > limit ? roundHours(h - limit) + 'h over' : roundHours(limit - h) + 'h free'}</span></div>`;
 				})
 				.join('')}</div>`;
 		})
@@ -583,11 +586,12 @@ function preview(column, delta) {
 		(el) => el.dataset.team === team(drag)
 	);
 	if (!load) return;
-	const h =
+	const h = roundHours(
 		+load.dataset.load +
-		(delta && period(drag) !== +column.dataset.quarter && drag.status !== 'completed'
-			? drag.estimatedHours
-			: 0);
+			(delta && period(drag) !== +column.dataset.quarter && drag.status !== 'completed'
+				? drag.estimatedHours
+				: 0)
+	);
 	const meter = load.querySelector('progress');
 	meter.value = h;
 	load.querySelector('output').textContent = h + ' / ' + meter.max + 'h';
@@ -595,7 +599,7 @@ function preview(column, delta) {
 	load.querySelector('.capacity-preview')?.remove();
 	if (delta && h !== +load.dataset.load) {
 		const hint = document.createElement('span');
-		const remaining = +(meter.max - h).toPrecision(12);
+		const remaining = roundHours(meter.max - h);
 		hint.className = 'capacity-preview';
 		hint.textContent =
 			remaining < 0 ? -remaining + 'h over after move' : remaining + 'h free after move';

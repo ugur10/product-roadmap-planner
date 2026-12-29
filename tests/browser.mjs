@@ -79,6 +79,32 @@ try {
 		Math.abs(widths[1] * 4 - widths[0]) < 0.1,
 		'15 minutes should occupy one quarter the width of one hour'
 	);
+	// A fractional-hour feature that exactly fits must not trigger an overage.
+	await fractional.setViewportSize({ width: 1360, height: 960 });
+	await fractional.evaluate((k) => {
+		const plan = JSON.parse(localStorage.getItem(k));
+		plan.capacity = 3.3;
+		plan.features[0].estimatedHours = 1.1;
+		plan.features[1].estimatedHours = 2.2;
+		delete plan.features[1].dueDate;
+		localStorage.setItem(k, JSON.stringify(plan));
+	}, key);
+	await fractional.reload();
+	const decimalCard = fractional.locator('[data-quarter="0"] .ticket').first();
+	const decimalMeter = fractional.locator('section.current .load output').first();
+	await decimalCard.dispatchEvent('dragstart', {
+		dataTransfer: await fractional.evaluateHandle(() => new DataTransfer())
+	});
+	await decimalMeter.dispatchEvent('dragover');
+	assert.equal(await fractional.locator('.capacity-preview').innerText(), '0h free after move');
+	assert.equal(await decimalMeter.textContent(), '3.3 / 3.3h');
+	await decimalMeter.dispatchEvent('drop');
+	await fractional.reload();
+	assert.equal(await decimalMeter.textContent(), '3.3 / 3.3h');
+	assert.equal(await fractional.locator('.suggestion, .load.excess').count(), 0);
+	await by(fractional, 'Progress').click();
+	assert.match(await fractional.locator('.cell').first().innerText(), /0h free/);
+	assert.equal(await fractional.locator('.cell.hot').count(), 0);
 	await fractional.context().close();
 	for (const width of [1360, 390, 340, 800]) {
 		console.log('Checking board at', width);
