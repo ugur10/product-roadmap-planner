@@ -2,7 +2,7 @@
 
 Decide what fits next quarter. Schedule features, spot overloaded quarters and compare impact against effort.
 
-**[Open the planner](https://ugur10.github.io/product-roadmap-planner/)** · [Previous release ZIP](https://github.com/ugur10/product-roadmap-planner/releases/download/offline-1.0.0/Product-Roadmap-Planner.zip) · [Mobile view](docs/mobile.png) · [Checks](https://github.com/ugur10/product-roadmap-planner/actions/workflows/planner.yml)
+**[Open the planner](https://ugur10.github.io/product-roadmap-planner/)** · [Download ZIP](https://github.com/ugur10/product-roadmap-planner/releases/download/offline-2.0.0/Product-Roadmap-Planner.zip) · [Mobile view](docs/mobile.png) · [Checks](https://github.com/ugur10/product-roadmap-planner/actions/workflows/planner.yml)
 
 ![A working roadmap showing the backlog, three quarters and a suggested move to stay within capacity](docs/roadmap.png)
 
