@@ -1,14 +1,14 @@
 # Product Roadmap Planner
 
-What can you ship next quarter? See the hours change as you drag a feature across the board.
+Which quarter has room for one more feature? Drag a card to see the hours left before you drop it.
 
-**[Open the planner →](https://ugur10.github.io/product-roadmap-planner/)** · [Offline ZIP](https://github.com/ugur10/product-roadmap-planner/releases/download/offline-2.2.0/Product-Roadmap-Planner.zip) · [Workload](docs/workload.png) · [Mobile](docs/mobile.png)
+**[Open the planner →](https://ugur10.github.io/product-roadmap-planner/)** · [Offline ZIP](https://github.com/ugur10/product-roadmap-planner/releases/download/offline-2.3.0/Product-Roadmap-Planner.zip) · [Workload](docs/workload.png) · [Mobile](docs/mobile.png)
 
-[![Fieldnotes roadmap with a backlog and three quarters of team capacity](docs/roadmap.png)](https://ugur10.github.io/product-roadmap-planner/)
+[![Dragging Export captions over a full quarter, dropping it where 20 hours will remain, then undoing the move](docs/demo.gif)](https://ugur10.github.io/product-roadmap-planner/)
 
-Capture a baseline. Focus a card and press **Shift + ←** or **Shift + →** to move it. Open **Compare** to see what changed. Use **Priorities** for RICE and weighted scores.
+Focus a card and press **Shift + ←** or **Shift + →** to move it. Score features in **Priorities** and compare the plan with a saved baseline.
 
-Plans stay in this browser. Use **File → Download backup** to move a plan between devices.
+Plans stay in this browser. Use **File → Download backup** to move one between devices.
 
 <details>
 <summary>Run locally</summary>
