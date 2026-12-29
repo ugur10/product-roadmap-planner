@@ -61,14 +61,12 @@ try {
 	await fractional.emulateMedia({ reducedMotion: 'reduce' });
 	await fractional.evaluate((k) => {
 		const plan = JSON.parse(localStorage.getItem(k));
-		plan.features = plan.features
-			.slice(0, 2)
-			.map((f, i) => ({
-				...f,
-				assignee: i ? 'Anne' : 'Alex',
-				estimatedHours: i ? 0.25 : 1,
-				status: 'planning'
-			}));
+		plan.features = plan.features.slice(0, 2).map((f, i) => ({
+			...f,
+			assignee: i ? 'Anne' : 'Alex',
+			estimatedHours: i ? 0.25 : 1,
+			status: 'planning'
+		}));
 		localStorage.setItem(k, JSON.stringify(plan));
 	}, key);
 	await fractional.reload();
@@ -118,7 +116,12 @@ try {
 			});
 			await meter.dispatchEvent('dragover');
 			assert.match(await meter.textContent(), /^60 /);
+			assert.equal(await page.locator('.capacity-preview').innerText(), '20h free after move');
+			const full = page.locator('.load.excess output').first();
+			await full.dispatchEvent('dragover');
+			assert.equal(await page.locator('.capacity-preview').innerText(), '16h over after move');
 			await caption.dispatchEvent('dragend');
+			assert.equal(await page.locator('.capacity-preview').count(), 0);
 			assert.match(await meter.textContent(), /^52 /);
 			await button('Edit Export captions').dragTo(page.locator('section.current .columnhead'));
 			assert.ok((await plan()).features.find((f) => f.title === 'Export captions').dueDate);

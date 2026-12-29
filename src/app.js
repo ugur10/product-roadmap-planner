@@ -38,7 +38,7 @@ try {
 		plan = raw === null ? examplePlan() : readPlan(raw);
 	} catch {
 		corrupt = true;
-		console.error(JSON.stringify({ version: '2.2.0', operation: 'load', code: 'INVALID_PLAN' }));
+		console.error(JSON.stringify({ version: '2.3.0', operation: 'load', code: 'INVALID_PLAN' }));
 		warning = 'Unreadable plan. Use File to download the original before replacing it.';
 	}
 	if (!corrupt && last === null) {
@@ -592,6 +592,15 @@ function preview(column, delta) {
 	meter.value = h;
 	load.querySelector('output').textContent = h + ' / ' + meter.max + 'h';
 	load.classList.toggle('excess', h > meter.max);
+	load.querySelector('.capacity-preview')?.remove();
+	if (delta && h !== +load.dataset.load) {
+		const hint = document.createElement('span');
+		const remaining = +(meter.max - h).toPrecision(12);
+		hint.className = 'capacity-preview';
+		hint.textContent =
+			remaining < 0 ? -remaining + 'h over after move' : remaining + 'h free after move';
+		load.append(hint);
+	}
 }
 function clearPreview() {
 	if (target && drag) preview(target, false);
