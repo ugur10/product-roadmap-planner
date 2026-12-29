@@ -1,12 +1,12 @@
 # Product Roadmap Planner
 
-Decide what fits next quarter. Rank features, check dependencies and balance hours across teams.
+What can you ship next quarter? See the hours change as you drag a feature across the board.
 
-**[Open the planner →](https://ugur10.github.io/product-roadmap-planner/)** · [Offline ZIP](https://github.com/ugur10/product-roadmap-planner/releases/download/offline-2.0.0/Product-Roadmap-Planner.zip) · [Mobile](docs/mobile.png)
+**[Open the planner →](https://ugur10.github.io/product-roadmap-planner/)** · [Offline ZIP](https://github.com/ugur10/product-roadmap-planner/releases/download/offline-2.1.0/Product-Roadmap-Planner.zip) · [Mobile](docs/mobile.png)
 
 [![Fieldnotes roadmap with a backlog and three quarters of team capacity](docs/roadmap.png)](https://ugur10.github.io/product-roadmap-planner/)
 
-Capture a baseline, move a feature to another quarter, then open **Compare** to see what changed.
+Capture a baseline. Focus a card and press **Shift + ←** or **Shift + →** to move it. Open **Compare** to see what changed. Use **Priorities** for RICE and weighted scores.
 
 Plans stay in this browser. Use **File → Download backup** to move a plan between devices.
 

@@ -38,6 +38,7 @@ try {
 		plan = raw === null ? examplePlan() : readPlan(raw);
 	} catch {
 		corrupt = true;
+		console.error(JSON.stringify({ version: '2.1.0', operation: 'load', code: 'INVALID_PLAN' }));
 		warning = 'Unreadable plan. Use File to download the original before replacing it.';
 	}
 	if (!corrupt && last === null) {
@@ -255,6 +256,51 @@ function file() {
 }
 const period = (f) => (f.dueDate ? quarter(f.dueDate) : 0);
 const hours = (rows) => rows.reduce((a, f) => a + f.estimatedHours, 0);
+const paths = {
+	Roadmap: 'M3 4h18v16H3zM9 4v16M15 4v16M3 10h6M9 15h6M15 8h6',
+	Priorities: 'M4 19v-4m5 4v-8m5 8V7m5 12V3',
+	Progress: 'M10 3a9 9 0 1 0 11 11H10zM14 3v7h7a8 8 0 0 0-7-7z',
+	List: 'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
+	Compare: 'M3 5h7v14H3zM14 5h7v14h-7z',
+	Settings: 'M3 7h5m5 0h8M3 17h9m5 0h4M8 5h5v4H8zM12 15h5v4h-5z',
+	Baseline: 'M3 6h18v14H3zM8 6l2-3h4l2 3M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+	Print: 'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',
+	File: 'M3 5h7l2 2h9v12H3z',
+	Undo: 'M8 4L3 9l5 5M3 9h11a5 5 0 0 1 0 10H9',
+	clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+	warning: 'M12 3L2 21h20zM12 10v4m0 3v.2',
+	calendar: 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4'
+};
+function icon(k) {
+	return `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="${paths[k]}"/></svg>`;
+}
+function tool(k, title, fn, attr = '') {
+	return btn(title, fn, attr).replace('>', () => '>' + icon(k));
+}
+const moveArrows = ['ArrowRight', 'ArrowLeft'];
+function ticket(f) {
+	const pre = plan.features.find((a) => a.id === f.depends);
+	const name = f.assignee || 'Unassigned';
+	const initials = Array.from(name.trim()).slice(0, 1).join('').toUpperCase();
+	const tone = (name.codePointAt(0) || 0) % 7;
+	const date = f.dueDate
+		? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(
+				new Date(f.dueDate + 'T12:00:00')
+			)
+		: '';
+	return btn(
+		'',
+		() => edit(f),
+		`aria-label="Edit ${esc(f.title)}" aria-keyshortcuts="${moveArrows.map((arrow) => 'Shift+' + arrow).join(' ')}" title="Move with Shift + ← or →" class=ticket draggable=true data-index="${plan.features.indexOf(f)}"`
+	).replace(
+		'</button>',
+		() => `<span class=spec><span class="priority ${f.priority}"><i></i>${f.priority}</span><span>${icon('clock')}${f.estimatedHours}h</span></span>
+ <b>${esc(f.title)}</b>
+ <span class=who><span class=avatar style="--h:${tone * 48 + 6}">${esc(initials)}</span>${esc(name)}<span class=due>${date ? icon('calendar') + date : ''}</span></span>
+ <span class=spec><span class="phase ${f.status}">${f.status.replace('_', ' ')}</span><span>${esc(team(f))}</span></span>
+ ${pre ? `<small>${pre.status === 'completed' ? 'Ready' : 'Blocked'} · ${esc(pre.title)}</small>` : ''}</button>`
+	);
+}
 function board() {
 	let tip = '';
 	const qs = [
@@ -271,26 +317,16 @@ function board() {
 								limit = cap(t);
 							if (h > limit && !tip) {
 								const move = work.sort((a, b) => b.estimatedHours - a.estimatedHours)[0];
-								tip = `<aside class=suggestion>${esc(t)} exceeds capacity by ${h - limit}h ${btn('Move ' + move.title + ' to backlog', () => update(move, { dueDate: undefined }))}</aside>`;
+								tip = `<aside class=suggestion>${icon('warning')}<span><strong>${esc(t)}</strong> is ${h - limit}h over capacity in Q${(q % 4) + 1} ${Math.floor(q / 4)}</span> ${btn('Move ' + move.title + ' to backlog', () => update(move, { dueDate: undefined }))}</aside>`;
 							}
-							return `<div class="${h > limit ? 'excess' : ''}">${esc(t)} · ${h} / ${limit}h<progress max="${limit}" value="${h}"></progress></div>`;
+							return `<div class="load ${h > limit ? 'excess' : ''}" data-load="${h}" data-team="${esc(t)}"><span>${esc(t)}</span><output>${h} / ${limit}h</output><progress max="${limit}" value="${h}"></progress></div>`;
 						})
 						.join('')
-				: '';
-			return `<section class="${q === now ? 'current' : ''}" data-quarter="${q}"><div class=columnhead>${q ? 'Q' + ((q % 4) + 1) + ' · ' + Math.floor(q / 4) : 'Backlog'} · ${rows.length}${loads}</div>${rows
-				.map((f) => {
-					const pre = plan.features.find((a) => a.id === f.depends);
-					return btn(
-						'',
-						() => edit(f),
-						`aria-label="Edit ${esc(f.title)}" class=ticket draggable=true data-index="${plan.features.indexOf(f)}"`
-					).replace(
-						'</button>',
-						() =>
-							`<small>${esc(team(f))} / ${f.priority} · ${f.estimatedHours}h</small>${esc(f.title)}<small>${esc(f.assignee || 'Unassigned')} · ${f.status.replace('_', ' ')} ${f.dueDate ?? ''}</small>${pre ? `<small>${pre.status === 'completed' ? 'Ready' : 'Blocked'} · ${esc(pre.title)}</small>` : ''}</button>`
-					);
-				})
-				.join('')}</section>`;
+				: `<div class=pool>${hours(rows)}h · Unscheduled</div>`;
+			return `<section class="${q === now ? 'current' : ''}" data-quarter="${q}">
+    <div class=columnhead><h2>${q ? 'Q' + ((q % 4) + 1) + ' ' + Math.floor(q / 4) : 'Backlog'} <span>${rows.length}</span>${q === now ? '<small>Now</small>' : ''}</h2>${loads}</div>
+    ${rows.length ? '' : '<div class=empty>Drop a feature here</div>'}
+    ${rows.map(ticket).join('')}</section>`;
 		})
 		.join('');
 	return tip + '<div class=board>' + cols + '</div>';
@@ -311,7 +347,7 @@ function content() {
 			[...new Set(fs.map((f) => f.assignee))]
 				.map(
 					(a) =>
-						`<p class=row>${esc(a || 'Unassigned')} · ${hours(fs.filter((f) => f.assignee === a && f.status !== 'completed'))}h</p>`
+						`<div class="row owner"><b>${esc(a || 'Unassigned')}</b><progress max="${hours(fs) || 1}" value="${hours(fs.filter((f) => f.assignee === a && f.status !== 'completed'))}"></progress>${hours(fs.filter((f) => f.assignee === a && f.status !== 'completed'))}h</div>`
 				)
 				.join('')
 		);
@@ -347,7 +383,7 @@ function content() {
 	return `<h2>Ranked by score</h2>${btn(weighted ? 'Use RICE' : 'Use weighted score', () => {
 		weighted = !weighted;
 		render();
-	})}<p>${weighted ? `Impact ${plan.weight ?? 60}% + ease ${100 - (plan.weight ?? 60)}%` : 'Reach × impact × confidence ÷ hours'} · Drag to set impact / effort or edit a feature.</p><div class=matrix>${Array.from({ length: 25 }, (_, i) => `<span data-impact="${5 - Math.floor(i / 5)}" data-effort="${1 + (i % 5)}">${5 - Math.floor(i / 5)} / ${1 + (i % 5)}</span>`).join('')}</div><div class=ranking>${fs
+	})}<p>${weighted ? `Impact ${plan.weight ?? 60}% + ease ${100 - (plan.weight ?? 60)}%` : 'Reach × impact × confidence ÷ hours'} · Drag to set impact / effort or edit a feature.</p><div class=scores><div class=matrix>${Array.from({ length: 25 }, (_, i) => `<span style="--level:${(4 - Math.floor(i / 5) - (i % 5) + 4) / 8}" data-impact="${5 - Math.floor(i / 5)}" data-effort="${1 + (i % 5)}">${5 - Math.floor(i / 5)} / ${1 + (i % 5)}</span>`).join('')}</div><div class=ranking>${fs
 		.slice()
 		.sort((a, b) => score(b) - score(a))
 		.map((f) =>
@@ -357,56 +393,104 @@ function content() {
 				`class="row rank" draggable=true data-index="${fs.indexOf(f)}"`
 			)
 		)
-		.join('')}</div>`;
+		.join('')}</div></div>`;
 }
 function render() {
 	actions.length = 0;
-	main.innerHTML = `<header class=mast><strong>◩ &nbsp; PRODUCT ROADMAP</strong>${btn('Undo', () => undo.length && save(undo.at(-1), false, true), 'class=undo')}${btn(
-		'Start blank',
-		() =>
-			modal('Replace current plan?', '', 'Start blank', () => {
-				view = 'Roadmap';
-				save(blankPlan(), true);
-			})
-	)}${btn('File', file)}</header>${warning ? '<p role=alert>' + esc(warning) + '</p>' : ''}<h1>${esc(plan.name)}</h1><small>${plan.features.length} features · N to add · Esc to dismiss · Ctrl/⌘ Z to undo</small><nav>${[
-		'Roadmap',
-		'Priorities',
-		'Progress',
-		'List',
-		'Compare'
-	]
+	const nav = ['Roadmap', 'Priorities', 'Progress', 'List', 'Compare']
 		.map((v) =>
-			btn(
+			tool(
+				v,
 				v,
 				() => {
 					view = v;
 					render();
+					main.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
 				},
 				'aria-pressed=' + (view === v)
 			)
 		)
-		.join('')}${btn('Edit plan settings', settings)}${btn(
+		.join('');
+	main.innerHTML = `<nav>
+ <div class=logo><svg width="30" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#ad9fff" d="M0 20L14 2H28L14 20Z"/><path fill="#7766f6" d="M4 30l14-18h14L18 30Z"/></svg>Roadmap</div>
+ <small>Workspace</small><div class=views>${nav}</div>
+ <small>Plan tools</small><div class=tools>${tool('Settings', 'Edit plan settings', settings)}${tool(
+		'Baseline',
 		baseline ? 'Replace baseline' : 'Capture baseline',
 		() => {
 			baseline = plan;
 			view = 'Compare';
 			render();
 		}
-	)}${btn('Print / PDF', () => {
+ )}${tool('Print', 'Print / PDF', () => {
 		view = 'Roadmap';
 		render();
 		print();
-	})}${btn('+ Feature', () => edit(), 'class=new-feature')}</nav>${content()}`;
+ })}</div>
+ <div class=keys><p>Move card <kbd>⇧ ← →</kbd></p><p>New feature <kbd>N</kbd></p><p>Undo <kbd>Ctrl / ⌘ Z</kbd></p><p>Dismiss <kbd>Esc</kbd></p></div>
+ <svg class=hills aria-hidden="true" viewBox="0 0 230 168" fill="none"><circle cx="147" cy="73" r="36" fill="#cbbfff"/><path fill="#524b96" d="M0 97Q63 37 121 89T230 69V168H0"/><path fill="#8173ed" d="M0 66Q46 56 101 107T230 106V168H0"/><path fill="#383369" d="M0 150Q65 149 122 105T230 57V168H0"/><path fill="#b2a1ff" d="M0 139Q99 83 230 151V168H0"/><path fill="#292652" d="M0 108Q77 108 142 168H0"/><path d="M45 32h10m-5-5v10m143-20h6m-3-3v6m-119 32h6m-3-3v6" stroke="#ddd8ff"/></svg></nav>
+ <div class=workspace><header class=mast><span>Workspace &nbsp; / &nbsp; <b>${view}</b></span>
+ ${tool('Undo', 'Undo', () => undo.length && save(undo.at(-1), false, true), 'class=undo ' + (!undo.length ? 'disabled' : ''))}
+ ${btn('Start blank', () =>
+		modal('Replace current plan?', '', 'Start blank', () => {
+			view = 'Roadmap';
+			save(blankPlan(), true);
+		})
+ )}${tool('File', 'File', file)}</header>
+ ${warning ? '<p role=alert>' + esc(warning) + '</p>' : ''}
+ <div class=title><div><h1>${esc(plan.name)}</h1><span>${plan.features.length} features &nbsp; · &nbsp; ${hours(plan.features.filter((f) => f.status !== 'completed'))}h open</span></div>
+ ${btn('+ Feature', () => edit(), 'class=new-feature')}</div>
+ ${content()}</div>`;
 }
 main.onchange = (e) => update(plan.features[+e.target.name], { status: e.target.value });
+let target;
+function preview(column, delta) {
+	column.classList.toggle('over', !!delta);
+	const load = Array.from(column.querySelectorAll('[data-load]')).find(
+		(el) => el.dataset.team === team(drag)
+	);
+	if (!load) return;
+	const h =
+		+load.dataset.load +
+		(delta && period(drag) !== +column.dataset.quarter && drag.status !== 'completed'
+			? drag.estimatedHours
+			: 0);
+	const meter = load.querySelector('progress');
+	meter.value = h;
+	load.querySelector('output').textContent = h + ' / ' + meter.max + 'h';
+	load.classList.toggle('excess', h > meter.max);
+}
+function clearPreview() {
+	if (target && drag) preview(target, false);
+	target = null;
+}
 main.ondragstart = (e) => {
-	drag = plan.features[+e.target.dataset.index];
+	const source = e.target.closest('[data-index]');
+	if (!source) return;
+	drag = plan.features[+source.dataset.index];
 	e.dataTransfer.setData('text/plain', drag.id);
 };
-main.ondragover = (e) => e.preventDefault();
-main.ondragend = () => (drag = null);
+main.ondragover = (e) => {
+	if (!drag) return;
+	e.preventDefault();
+	const el = e.target.closest('[data-quarter],[data-impact]');
+	if (target === el) return;
+	clearPreview();
+	if (el) {
+		target = el;
+		preview(el, true);
+	}
+};
+main.ondragleave = (e) => {
+	if (!target?.contains(e.relatedTarget)) clearPreview();
+};
+main.ondragend = () => {
+	clearPreview();
+	drag = null;
+};
 main.ondrop = (e) => {
 	e.preventDefault();
+	clearPreview();
 	const t = e.target.closest('[data-quarter],[data-impact]')?.dataset;
 	if (t && drag)
 		update(
@@ -419,6 +503,24 @@ main.ondrop = (e) => {
 };
 document.onkeydown = (e) => {
 	if (d.open || e.target.matches('input,select,textarea')) return;
+	if (
+		e.target.matches('.ticket') &&
+		e.shiftKey &&
+		!e.altKey &&
+		!e.metaKey &&
+		!e.ctrlKey &&
+		moveArrows.includes(e.key)
+	) {
+		e.preventDefault();
+		const col = e.target.closest('[data-quarter]');
+		const next = e.key === 'ArrowRight' ? col.nextElementSibling : col.previousElementSibling;
+		if (!next || e.repeat) return;
+		const q = +next.dataset.quarter;
+		const index = +e.target.dataset.index;
+		update(plan.features[index], { dueDate: q ? quarterEnd(q) : undefined });
+		main.querySelector(`.ticket[data-index="${index}"]`)?.focus();
+		return;
+	}
 	if (e.key === 'n' && !e.ctrlKey && !e.metaKey) edit();
 	if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
 		e.preventDefault();
