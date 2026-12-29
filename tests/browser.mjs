@@ -65,6 +65,7 @@ try {
 		const plan = async () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
 		assert.equal(await page.locator('.ticket').count(), 10);
 		await checkWidth(page);
+		if (width < 900) assert.ok((await page.locator('nav').boundingBox()).height < 200);
 		if (width === 1360 || width === 390)
 			await page.screenshot({
 				path: width === 1360 ? 'docs/roadmap.png' : 'docs/mobile.png',
@@ -112,6 +113,13 @@ try {
 			});
 		}
 		await button('Progress').click();
+		assert.equal(await page.locator('.workmix [data-hours]').count(), 10);
+		assert.equal(await page.locator('.cell.hot').count(), 1);
+		if (width === 1360)
+			await page.screenshot({ path: 'docs/workload.png', fullPage: true, animations: 'disabled' });
+		await page.locator('.workmix button').first().press('Enter');
+		await by(d, 'Save changes').waitFor();
+		await page.keyboard.press('Escape');
 		await page.getByText('Open work by owner', { exact: true }).waitFor();
 		await checkWidth(page);
 		await button('List').click();

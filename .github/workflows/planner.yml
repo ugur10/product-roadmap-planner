@@ -166,8 +166,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if ! gh release view offline-2.1.0 >/dev/null 2>&1; then
-            gh release create offline-2.1.0 Product-Roadmap-Planner.zip --target "$GITHUB_SHA" \
+          if ! gh release view offline-2.2.0 >/dev/null 2>&1; then
+            gh release create offline-2.2.0 Product-Roadmap-Planner.zip --target "$GITHUB_SHA" \
               --title "Product Roadmap Planner · Offline edition" \
               --notes "Extract the ZIP and open Product-Roadmap-Planner.html in a desktop browser. Download a JSON backup from File before moving the HTML file or switching devices."
           fi
