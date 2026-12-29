@@ -38,7 +38,7 @@ try {
 		plan = raw === null ? examplePlan() : readPlan(raw);
 	} catch {
 		corrupt = true;
-		console.error(JSON.stringify({ version: '2.1.0', operation: 'load', code: 'INVALID_PLAN' }));
+		console.error(JSON.stringify({ version: '2.2.0', operation: 'load', code: 'INVALID_PLAN' }));
 		warning = 'Unreadable plan. Use File to download the original before replacing it.';
 	}
 	if (!corrupt && last === null) {
@@ -291,7 +291,7 @@ function ticket(f) {
 	return btn(
 		'',
 		() => edit(f),
-		`aria-label="Edit ${esc(f.title)}" aria-keyshortcuts="${moveArrows.map((arrow) => 'Shift+' + arrow).join(' ')}" title="Move with Shift + ← or →" class=ticket draggable=true data-index="${plan.features.indexOf(f)}"`
+		`aria-label="Edit ${esc(f.title)}" aria-keyshortcuts="${moveArrows.map((arrow) => 'Shift+' + arrow).join(' ')}" title="Move with Shift + ← or →" class=ticket data-card="${esc(f.id)}" draggable=true data-index="${plan.features.indexOf(f)}"`
 	).replace(
 		'</button>',
 		() => `<span class=spec><span class="priority ${f.priority}"><i></i>${f.priority}</span><span>${icon('clock')}${f.estimatedHours}h</span></span>
@@ -319,7 +319,7 @@ function board() {
 								const move = work.sort((a, b) => b.estimatedHours - a.estimatedHours)[0];
 								tip = `<aside class=suggestion>${icon('warning')}<span><strong>${esc(t)}</strong> is ${h - limit}h over capacity in Q${(q % 4) + 1} ${Math.floor(q / 4)}</span> ${btn('Move ' + move.title + ' to backlog', () => update(move, { dueDate: undefined }))}</aside>`;
 							}
-							return `<div class="load ${h > limit ? 'excess' : ''}" data-load="${h}" data-team="${esc(t)}"><span>${esc(t)}</span><output>${h} / ${limit}h</output><progress max="${limit}" value="${h}"></progress></div>`;
+							return `<div class="load ${h > limit ? 'excess' : ''}" data-load="${h}" data-team="${esc(t)}"><span>${esc(t)}</span><output>${h} / ${limit}h</output><progress aria-label="${esc(t)} hours used" max="${limit}" value="${h}"></progress></div>`;
 						})
 						.join('')
 				: `<div class=pool>${hours(rows)}h · Unscheduled</div>`;
@@ -341,16 +341,7 @@ function content() {
 					`<div class=row>${btn(f.title, () => edit(f))}${select(String(fs.indexOf(f)), 'Status for ' + f.title, f.status, statuses)}</div>`
 			)
 			.join('');
-	if (view === 'Progress')
-		return (
-			'<h2>Open work by owner</h2>' +
-			[...new Set(fs.map((f) => f.assignee))]
-				.map(
-					(a) =>
-						`<div class="row owner"><b>${esc(a || 'Unassigned')}</b><progress max="${hours(fs) || 1}" value="${hours(fs.filter((f) => f.assignee === a && f.status !== 'completed'))}"></progress>${hours(fs.filter((f) => f.assignee === a && f.status !== 'completed'))}h</div>`
-				)
-				.join('')
-		);
+	if (view === 'Progress') return analytics(fs);
 	if (view === 'Compare') {
 		if (!baseline)
 			return '<p>Capture a baseline, then change your roadmap to see the differences here.</p>';
@@ -395,7 +386,138 @@ function content() {
 		)
 		.join('')}</div></div>`;
 }
+const phaseInk = {
+	planning: '#8271ea',
+	in_progress: '#489bff',
+	testing: '#e9a636',
+	completed: '#1ca887',
+	on_hold: '#df6f77'
+};
+function analytics(fs) {
+	if (!fs.length) return '<h2>Open work by owner</h2><p>Add a feature to see team workloads.</p>';
+	const total = hours(fs);
+	const done = fs.filter((f) => f.status === 'completed');
+	const open = fs.filter((f) => f.status !== 'completed');
+	let start = 0;
+	const phases = statuses.map(([id, label]) => {
+		const h = hours(fs.filter((f) => f.status === id));
+		const segment = { label, id, h, share: (h / total) * 100, start };
+		start += segment.share;
+		return segment;
+	});
+	const owners = new Map();
+	for (const f of open) {
+		const name = f.assignee || 'Unassigned';
+		if (!owners.has(name)) owners.set(name, []);
+		owners.get(name).push(f);
+	}
+	const loads = [...owners]
+		.map(([name, rows]) => ({ name, rows, h: hours(rows) }))
+		.sort((a, b) => b.h - a.h);
+	function segment(f, totalHours) {
+		const title = f.title + ' · ' + f.estimatedHours + 'h · ' + f.status.replace('_', ' ');
+		return btn(
+			'',
+			() => edit(f),
+			`aria-label="Edit ${esc(title)}" data-hours="${f.estimatedHours}" data-hint="${esc(title)}" style="--segment:${phaseInk[f.status]};flex:0 0 ${(100 * f.estimatedHours) / totalHours}%"`
+		);
+	}
+	const quarters = [...new Set([now, now + 1, now + 2, ...open.map(period).filter(Boolean)])].sort(
+		(a, b) => a - b
+	);
+	const distribution = teams()
+		.map((t) => {
+			const limit = cap(t);
+			return `<div class=gridline><b>${esc(t)}</b>${quarters
+				.map((q) => {
+					const h = hours(open.filter((f) => team(f) === t && period(f) === q));
+					return `<div class="cell ${h > limit ? 'hot' : ''}" style="--fill:${Math.min(h / limit, 1) * 100}%"><strong>${h}h</strong> / ${limit}h<span>${h > limit ? h - limit + 'h over' : limit - h + 'h free'}</span></div>`;
+				})
+				.join('')}</div>`;
+		})
+		.join('');
+	return `<div class=metrics>
+ <div class=summary>
+ <div class=wheel>
+ <svg viewBox="0 0 120 120" aria-hidden="true">
+ ${phases
+		.filter((p) => p.h)
+		.map(
+			(p) =>
+				`<circle cx="60" cy="60" r="51" pathLength="100" stroke="${phaseInk[p.id]}" stroke-dasharray="${p.share} ${100 - p.share}" stroke-dashoffset="${-p.start}"/>`
+		)
+		.join('')}
+ </svg>
+ <div><b>${hours(done)}h</b>of ${total}h done</div></div>
+ <div class=legend><h2>Hours by status</h2>
+ ${phases.map((p) => `<div style="--segment:${phaseInk[p.id]}"><i></i>${p.label}<b>${p.h}h</b></div>`).join('')}</div>
+ </div>
+ <div class=workmix>
+ <h2>Open work by owner</h2>
+ <p>Each segment opens a feature. Colors show its status.</p>
+ ${
+		loads
+			.map(
+				({
+					name,
+					rows,
+					h
+				}) => `<div class=allocation><div><strong>${esc(name)}</strong><b>${h}h</b></div>
+ <div class=scale><div class=stack style="width:${(100 * h) / loads[0].h}%">${rows.map((f) => segment(f, h)).join('')}</div></div></div>`
+			)
+			.join('') || '<p>All work is complete.</p>'
+ }
+ ${done.length ? `<details><summary>Completed · ${done.length}</summary>${done.map((f) => btn(f.title + ' · ' + f.estimatedHours + 'h', () => edit(f), `data-hours="${f.estimatedHours}"`)).join('')}</details>` : ''}
+ </div>
+ </div>
+ <div class=capacity><h2>Team capacity</h2>
+ <p>Open hours scheduled each quarter. ${hours(open.filter((f) => !period(f)))}h in the backlog.</p>
+ <div class=gridwrap tabindex="0" role="region" aria-label="Quarterly team capacity" style="--columns:${quarters.length}">
+ <div class=gridline><span>Team</span>${quarters.map((q) => `<strong>Q${(q % 4) + 1} ${Math.floor(q / 4)}</strong>`).join('')}</div>${distribution}</div></div>`;
+}
+
+// Carry positions through a re-render even if a deletion changes feature indexes.
+function positions() {
+	return new Map(
+		[...main.querySelectorAll('[data-card]')].map((el) => [
+			el.dataset.card,
+			el.getBoundingClientRect()
+		])
+	);
+}
+function relocate(previous) {
+	const changes = [];
+	main.querySelectorAll('[data-card]').forEach((el) => {
+		const old = previous.get(el.dataset.card);
+		if (!old) return;
+		const rect = el.getBoundingClientRect();
+		const dx = old.x - rect.x,
+			dy = old.y - rect.y;
+		if (Math.abs(dx) + Math.abs(dy) > 1) changes.push({ el, dx, dy });
+	});
+	for (const { el, dx, dy } of changes) {
+		el.animate(
+			[
+				{ transform: `translate(${dx}px,${dy}px)`, zIndex: dx ? 3 : 1 },
+				{ transform: 'translate(0,0)', zIndex: dx ? 3 : 1 }
+			],
+			{ duration: dx ? 440 : 310, easing: 'cubic-bezier(.18,.8,.24,1)' }
+		);
+	}
+}
+
 function render() {
+	const motion =
+		window.matchMedia('(prefers-reduced-motion: no-preference)').matches &&
+		typeof Element.prototype.animate === 'function';
+	const previousRects = motion && view === 'Roadmap' ? positions() : null;
+	const oldMeters =
+		previousRects &&
+		[...main.querySelectorAll('.load')].map((el) => [
+			el.closest('section').dataset.quarter,
+			el.dataset.team,
+			el.querySelector('progress').position
+		]);
 	actions.length = 0;
 	const nav = ['Roadmap', 'Priorities', 'Progress', 'List', 'Compare']
 		.map((v) =>
@@ -441,6 +563,17 @@ function render() {
  <div class=title><div><h1>${esc(plan.name)}</h1><span>${plan.features.length} features &nbsp; · &nbsp; ${hours(plan.features.filter((f) => f.status !== 'completed'))}h open</span></div>
  ${btn('+ Feature', () => edit(), 'class=new-feature')}</div>
  ${content()}</div>`;
+	if (previousRects) {
+		relocate(previousRects);
+		main.querySelectorAll('.load').forEach((el) => {
+			const old = oldMeters.find(
+				([q, t]) => q === el.closest('section').dataset.quarter && t === el.dataset.team
+			);
+			const meter = el.querySelector('progress');
+			if (old && old[2] === meter.position) return;
+			if (meter.position > 0) meter.style.setProperty('--from', (old?.[2] ?? 0) / meter.position);
+		});
+	}
 }
 main.onchange = (e) => update(plan.features[+e.target.name], { status: e.target.value });
 let target;

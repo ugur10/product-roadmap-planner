@@ -2,7 +2,7 @@
 
 What can you ship next quarter? See the hours change as you drag a feature across the board.
 
-**[Open the planner →](https://ugur10.github.io/product-roadmap-planner/)** · [Offline ZIP](https://github.com/ugur10/product-roadmap-planner/releases/download/offline-2.1.0/Product-Roadmap-Planner.zip) · [Mobile](docs/mobile.png)
+**[Open the planner →](https://ugur10.github.io/product-roadmap-planner/)** · [Offline ZIP](https://github.com/ugur10/product-roadmap-planner/releases/download/offline-2.2.0/Product-Roadmap-Planner.zip) · [Workload](docs/workload.png) · [Mobile](docs/mobile.png)
 
 [![Fieldnotes roadmap with a backlog and three quarters of team capacity](docs/roadmap.png)](https://ugur10.github.io/product-roadmap-planner/)
 
