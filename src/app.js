@@ -27,20 +27,36 @@ const undo = [],
 			.replaceAll('&', '&amp;')
 			.replaceAll('<', '&lt;')
 			.replaceAll('"', '&quot;');
+let raw,
+	session = false,
+	corrupt = false;
+const sessionNotice = 'Storage unavailable. Session only. Download a backup before closing.';
 try {
 	last = localStorage.getItem(key);
-	const raw = last ?? localStorage.getItem('roadmap-features');
-	plan = raw === null ? examplePlan() : readPlan(raw);
-	if (last === null) {
+	raw = last ?? localStorage.getItem('roadmap-features');
+	try {
+		plan = raw === null ? examplePlan() : readPlan(raw);
+	} catch {
+		corrupt = true;
+		warning = 'Unreadable plan. Use File to download the original before replacing it.';
+	}
+	if (!corrupt && last === null) {
 		localStorage.setItem(key, JSON.stringify(plan));
 		last = JSON.stringify(plan);
 	}
 } catch {
-	warning = 'Could not load the saved plan. Original data retained. Export before replacing.';
+	session = true;
+	warning = sessionNotice;
 }
 function stale() {
 	warning = 'Plan changed in another tab. Export this copy and reload.';
-	render();
+	if (d.open) {
+		d.querySelector('p').textContent = warning;
+		d.onclose = () => {
+			d.onclose = null;
+			render();
+		};
+	} else render();
 }
 addEventListener('storage', (e) => {
 	if (e.key === key || !e.key) stale();
@@ -49,18 +65,25 @@ function save(next, replace = false, back = false) {
 	try {
 		const checked = readPlan(JSON.stringify(next)),
 			json = JSON.stringify(checked);
-		if (localStorage.getItem(key) !== last) {
-			d.close();
-			return stale();
-		}
-		if (warning && !replace) throw Error(warning);
-		if (replace && last !== null) localStorage.setItem(previous, last);
-		localStorage.setItem(key, json);
+		if (corrupt && !replace) throw Error(warning);
+		if (!session)
+			try {
+				if (localStorage.getItem(key) !== last) {
+					d.close();
+					return stale();
+				}
+
+				if (replace && last !== null) localStorage.setItem(previous, last);
+				localStorage.setItem(key, json);
+			} catch {
+				session = true;
+			}
+		corrupt = false;
 		if (back) undo.pop();
 		else undo.push(plan);
 		last = json;
 		plan = checked;
-		warning = '';
+		warning = session ? sessionNotice : '';
 		d.close();
 		render();
 	} catch (e) {
@@ -216,10 +239,14 @@ function file() {
 	};
 	modal(
 		'File',
-		btn('Download backup (.json)', () => download('plan.json', JSON.stringify(plan))) +
+		(corrupt
+			? btn('Download original', () => download('recovery.json', raw))
+			: btn('Download backup (.json)', () => download('plan.json', JSON.stringify(plan)))) +
 			btn('Export all features (.csv)', () => download('plan.csv', toCSV(plan.features))) +
 			'<label class=wide>Import JSON<input type=file accept=".json"></label>' +
-			btn('Restore previous', () => restore(localStorage.getItem(previous) ?? '')) +
+			(session
+				? ''
+				: btn('Restore previous', () => restore(localStorage.getItem(previous) ?? ''))) +
 			btn('Load example', () => restore(JSON.stringify(examplePlan())))
 	);
 	d.querySelector('input').onchange = async (e) => {
