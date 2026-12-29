@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await chromium.launch({ ...process.env.CHROME ? {executablePath:process.env.CHROME} : {channel:'chrome'} });
 try {
 	const page = await browser.newPage({ offline: true, viewport: { width: 390, height: 840 } });
 	const errors = [];

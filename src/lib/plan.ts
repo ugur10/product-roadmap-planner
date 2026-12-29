@@ -1,7 +1,14 @@
 import type { Feature, Status } from './types';
 
 export type { Feature } from './types';
-export type Plan = { name: string; capacity: number; features: Feature[]; example: boolean };
+export type Plan = {
+	teams?: Record<string, number>;
+	weight?: number;
+	name: string;
+	capacity: number;
+	features: Feature[];
+	example: boolean;
+};
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -270,7 +277,41 @@ export function readPlan(json: string): Plan {
 		ids.add(item.id);
 		return item;
 	});
-	return { name: data.name, capacity: data.capacity, features, example: data.example };
+
+	const extras: Partial<Plan> = {};
+	if (data.teams !== undefined) {
+		if (
+			!record(data.teams) ||
+			Object.entries(data.teams).some(([k, v]) => !k.trim() || !positive(v))
+		)
+			throw Error('Invalid team capacity');
+		extras.teams = data.teams as Record<string, number>;
+	}
+	if (data.weight !== undefined) {
+		if (typeof data.weight !== 'number' || !(data.weight >= 0 && data.weight <= 100))
+			throw Error('Invalid weight');
+		extras.weight = data.weight;
+	}
+	const links = new Map(features.map((f) => [f.id, f.depends]));
+	const done = new Set<string>();
+	for (const f of features) {
+		if (
+			(f.team !== undefined && (typeof f.team !== 'string' || !f.team.trim())) ||
+			(f.reach !== undefined && !positive(f.reach)) ||
+			(f.confidence !== undefined &&
+				(typeof f.confidence !== 'number' || !(f.confidence >= 0 && f.confidence <= 100)))
+		)
+			throw Error('Invalid team or score');
+		const path = new Set<string>();
+		let id: string | undefined = f.id;
+		while (id !== undefined && !done.has(id)) {
+			if (!links.has(id) || path.has(id)) throw Error('Missing dependency or dependency loop');
+			path.add(id);
+			id = links.get(id);
+		}
+		path.forEach((x) => done.add(x));
+	}
+	return { ...extras, name: data.name, capacity: data.capacity, features, example: data.example };
 }
 
 function cell(value: string | number | undefined): string {
@@ -305,4 +346,11 @@ export function toCSV(features: Feature[]): string {
 			.join(',')
 	);
 	return '\uFEFF' + [header, ...rows].join('\r\n') + '\r\n';
+}
+export function rank(f: Feature, weight: number) {
+	const { impact, effort } = f.matrix ?? { impact: 3, effort: 3 };
+	return [
+		((f.reach ?? 100) * impact * (f.confidence ?? 80)) / 100 / f.estimatedHours,
+		(weight * impact + (100 - weight) * (6 - effort)) / 100
+	];
 }

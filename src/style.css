@@ -1,0 +1,184 @@
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	background: #f4f5f7;
+	color: #192e37;
+	font: 15px/1.5 system-ui;
+	overflow-wrap: anywhere;
+}
+main {
+	margin: auto;
+	max-width: 1500px;
+	padding: 3vw;
+}
+header,
+nav,
+aside,
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+header {
+	border-bottom: 1px solid #cbd4da;
+	padding-bottom: 20px;
+}
+header strong {
+	margin-right: auto;
+	letter-spacing: 0.14em;
+	font-size: 12px;
+}
+button,
+select,
+input,
+textarea {
+	font: inherit;
+	color: inherit;
+	border: 1px solid #d3dadd;
+	background: white;
+	border-radius: 8px;
+	padding: 9px 13px;
+	max-width: 100%;
+	min-width: 0;
+}
+button {
+	cursor: pointer;
+	font-weight: 550;
+}
+button:hover,
+button:focus-visible {
+	border-color: #176e66;
+	background: #e7faf4;
+	color: #164842;
+}
+.new-feature,
+[aria-pressed='true'],
+button[type='submit'] {
+	background: #145e55;
+	color: white;
+}
+nav {
+	margin: 24px 0;
+}
+h1 {
+	letter-spacing: -0.045em;
+	font-size: clamp(28px, 4vw, 48px);
+	margin: 24px 0 0;
+}
+small,
+label {
+	display: block;
+	color: #536873;
+	font-size: 13px;
+}
+aside {
+	margin: 20px 0;
+	background: #fff2d7;
+	padding: 14px;
+	border-radius: 10px;
+}
+.board {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(246px, 100%), 1fr));
+	gap: 16px;
+}
+section {
+	min-width: 0;
+}
+.columnhead {
+	border-top: 3px solid #97aab6;
+	padding: 14px 0;
+	font-weight: 650;
+}
+.current .columnhead {
+	border-color: #167b6b;
+}
+.ticket,
+.row {
+	padding: 18px;
+	width: 100%;
+	text-align: left;
+	margin-bottom: 10px;
+	background: white;
+	box-shadow: 0 2px 4px #16314409;
+	border-radius: 10px;
+}
+.ticket small:first-child {
+	color: #17685c;
+	margin-bottom: 12px;
+}
+.ticket small:last-child {
+	margin-top: 18px;
+	font-weight: 400;
+}
+progress {
+	width: 100%;
+	height: 9px;
+	accent-color: #167b6b;
+}
+.excess {
+	color: #ac4119;
+}
+.row > :first-child {
+	flex: 1;
+}
+dialog {
+	width: min(550px, 96vw);
+	border: none;
+	color: inherit;
+	border-radius: 14px;
+	padding: 24px;
+}
+dialog::backdrop {
+	background: #10273966;
+}
+form {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+form input,
+form select,
+textarea {
+	width: 100%;
+	display: block;
+	font-size: 16px;
+}
+.wide,
+form p {
+	grid-column: 1/-1;
+}
+[role='alert'] {
+	color: #ac4119;
+}
+.matrix {
+	display: grid;
+	grid-template-columns: repeat(5, 1fr);
+	max-width: 420px;
+	margin: 12px auto;
+}
+.matrix span {
+	background: #d2ebe6;
+	border: 2px solid white;
+	text-align: center;
+	padding: 6px;
+}
+@media print {
+	nav,
+	header,
+	aside,
+	dialog,
+	.new-feature,
+	button:not(.ticket) {
+		display: none;
+	}
+	.board {
+		display: block;
+	}
+	.ticket {
+		break-inside: avoid;
+	}
+}

@@ -111,3 +111,16 @@ describe('CSV export', () => {
 		}
 	});
 });
+
+import { rank } from './plan';
+it('scores reach per hour and rejects cycles', () => {
+	expect(
+		rank(
+			{ ...item, reach: 100, confidence: 80, estimatedHours: 10, matrix: { impact: 2, effort: 4 } },
+			60
+		)
+	).toEqual([16, 2]);
+	expect(() =>
+		readPlan(JSON.stringify({ ...example, features: [{ ...item, depends: item.id }] }))
+	).toThrow();
+});
