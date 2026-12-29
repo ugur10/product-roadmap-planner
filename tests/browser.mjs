@@ -29,7 +29,9 @@ const serve = createServer(async (req, res) => {
 });
 await new Promise((done) => serve.listen(0, '127.0.0.1', done));
 const url = 'http://127.0.0.1:' + serve.address().port + prefix;
-const browser = await chromium.launch({ ...process.env.CHROME ? {executablePath:process.env.CHROME} : {channel:'chrome'} });
+const browser = await chromium.launch({
+	...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' })
+});
 const key = 'product-roadmap-planner:v1';
 const errors = [];
 const by = (scope, name) => scope.getByRole('button', { name, exact: true });
@@ -75,6 +77,23 @@ try {
 		assert.equal(await page.locator('.excess').count(), 1);
 		if (width === 1360) {
 			console.log('Moving a backlog feature and editing the matrix');
+			assert.ok(
+				await page.locator('section.current [data-load]').count(),
+				'live capacity on drop targets'
+			);
+			const caption = button('Edit Export captions');
+			await caption.press('Shift+ArrowRight');
+			assert.equal(await page.locator('section.current .ticket:focus').count(), 1);
+			await caption.press('Shift+ArrowLeft');
+			assert.equal(await page.locator('[data-quarter="0"] .ticket:focus').count(), 1);
+			const meter = page.locator('section.current output').first();
+			await caption.dispatchEvent('dragstart', {
+				dataTransfer: await page.evaluateHandle(() => new DataTransfer())
+			});
+			await meter.dispatchEvent('dragover');
+			assert.match(await meter.textContent(), /^60 /);
+			await caption.dispatchEvent('dragend');
+			assert.match(await meter.textContent(), /^52 /);
 			await button('Edit Export captions').dragTo(page.locator('section.current .columnhead'));
 			assert.ok((await plan()).features.find((f) => f.title === 'Export captions').dueDate);
 			await page.locator('.mast .undo').click();
