@@ -29,7 +29,7 @@ const serve = createServer(async (req, res) => {
 });
 await new Promise((done) => serve.listen(0, '127.0.0.1', done));
 const url = 'http://127.0.0.1:' + serve.address().port + prefix;
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await chromium.launch({ ...process.env.CHROME ? {executablePath:process.env.CHROME} : {channel:'chrome'} });
 const key = 'product-roadmap-planner:v1';
 const errors = [];
 const by = (scope, name) => scope.getByRole('button', { name, exact: true });

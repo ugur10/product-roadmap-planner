@@ -17,6 +17,10 @@ export interface MatrixPosition {
 }
 
 export interface Feature {
+	team?: string;
+	depends?: string;
+	reach?: number;
+	confidence?: number;
 	id: string;
 	title: string;
 	description: string;
