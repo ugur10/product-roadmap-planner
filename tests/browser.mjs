@@ -121,8 +121,16 @@ try {
 				fullPage: true,
 				animations: 'disabled'
 			});
+		assert.match(await page.locator('.excess .balance').innerText(), /8h over/);
+		await button('Capture baseline').click();
+		await button('Roadmap').click();
 		await page.locator('.suggestion button').click();
 		assert.equal(await page.locator('.excess').count(), 0);
+		await button('Compare').click();
+		assert.equal(await page.locator('.compare-row').count(), 1);
+		assert.match(await page.locator('.compare-row').innerText(), /Backlog/);
+		await checkWidth(page);
+		await button('Return to board').click();
 		await page.locator('.mast .undo').click();
 		assert.equal(await page.locator('.excess').count(), 1);
 		if (width === 1360) {
