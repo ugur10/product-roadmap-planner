@@ -38,7 +38,7 @@ try {
 		plan = raw === null ? examplePlan() : readPlan(raw);
 	} catch {
 		corrupt = true;
-		console.error(JSON.stringify({ version: '2.3.0', operation: 'load', code: 'INVALID_PLAN' }));
+		console.error(JSON.stringify({ version: '2.4.0', operation: 'load', code: 'INVALID_PLAN' }));
 		warning = 'Unreadable plan. Use File to download the original before replacing it.';
 	}
 	if (!corrupt && last === null) {
@@ -322,7 +322,7 @@ function board() {
 								const move = work.sort((a, b) => b.estimatedHours - a.estimatedHours)[0];
 								tip = `<aside class=suggestion>${icon('warning')}<span><strong>${esc(t)}</strong> is ${roundHours(h - limit)}h over capacity in Q${(q % 4) + 1} ${Math.floor(q / 4)}</span> ${btn('Move ' + move.title + ' to backlog', () => update(move, { dueDate: undefined }))}</aside>`;
 							}
-							return `<div class="load ${h > limit ? 'excess' : ''}" data-load="${h}" data-team="${esc(t)}"><span>${esc(t)}</span><output>${h} / ${limit}h</output><progress aria-label="${esc(t)} hours used" max="${limit}" value="${h}"></progress></div>`;
+							return `<div class="load ${h > limit ? 'excess' : ''}" data-load="${h}" data-team="${esc(t)}"><span>${esc(t)}</span><output>${h} / ${limit}h</output><progress aria-label="${esc(t)} hours used" max="${limit}" value="${h}"></progress><span class="balance">${h > limit ? roundHours(h - limit) + 'h over' : roundHours(limit - h) + 'h free'}</span></div>`;
 						})
 						.join('')
 				: `<div class=pool>${hours(rows)}h · Unscheduled</div>`;
@@ -333,6 +333,108 @@ function board() {
 		})
 		.join('');
 	return tip + '<div class=board>' + cols + '</div>';
+}
+function comparePlans() {
+	const back = btn('Return to board', () => {
+		view = 'Roadmap';
+		render();
+		main.querySelector('.views [aria-pressed=true]').focus();
+	});
+	if (!baseline)
+		return `<div class="comparison">
+  <h2>Try a different schedule</h2><p>Capture the plan as it stands. Move a feature, adjust hours or change teams to see the difference here.</p>
+  ${btn(
+		'Use current plan as baseline',
+		() => {
+			baseline = plan;
+			render();
+		},
+		'class="new-feature"'
+	)}</div>`;
+	const before = new Map(baseline.features.map((f) => [f.id, f]));
+	const after = new Map(plan.features.map((f) => [f.id, f]));
+	const scheduled = (data) => hours(data.features.filter(period));
+	const oldHours = scheduled(baseline),
+		newHours = scheduled(plan);
+	const delta = roundHours(newHours - oldHours);
+	const attributes = [
+		['Title', (f) => f.title],
+		['Due', (f) => f.dueDate || 'Backlog'],
+		['Team', team],
+		['Estimate', (f) => f.estimatedHours + 'h'],
+		['Owner', (f) => f.assignee || 'Unassigned'],
+		['Stage', (f) => f.status.replaceAll('_', ' ')],
+		['Priority', (f) => f.priority],
+		['Category', (f) => f.category],
+		['Description', (f) => f.description || '—'],
+		['Dependency', (f) => f.depends],
+		['Reach', (f) => f.reach ?? 100],
+		['Confidence', (f) => (f.confidence ?? 80) + '%'],
+		['Impact', (f) => f.matrix?.impact ?? '—'],
+		['Effort', (f) => f.matrix?.effort ?? '—']
+	];
+	const pair = (field, oldValue, value) =>
+		`<div class="pair-change"><span>${esc(field)}</span><s>${esc(oldValue)}</s><strong>${esc(value)}</strong></div>`;
+	const rows = [];
+	for (const id of new Set([...before.keys(), ...after.keys()])) {
+		const old = before.get(id),
+			current = after.get(id);
+		const detail = attributes
+			.map(([key, read]) => {
+				const a = old ? read(old, before) : '—',
+					b = current ? read(current, after) : '—';
+				if ((!old || !current) && !['Due', 'Team', 'Estimate'].includes(key)) return '';
+				if (a === b) return '';
+				if (key === 'Dependency') {
+					const left = before.get(a)?.title ?? 'None',
+						right = after.get(b)?.title ?? 'None';
+					return pair(
+						key,
+						left === right && a ? left + ' · ' + a : left,
+						left === right && b ? right + ' · ' + b : right
+					);
+				}
+				return pair(key, a, b);
+			})
+			.join('');
+		if (!detail) continue;
+		const kind = !old ? 'Added' : !current ? 'Removed' : 'Changed';
+		rows.push(
+			`<article class="compare-row"><h3><span data-kind="${kind}">${kind}</span>${esc((current || old).title)}</h3>${detail}</article>`
+		);
+	}
+	const capacities = (data) => {
+		const result = new Map([['Core', data.capacity]]);
+		for (const f of data.features) result.set(team(f), data.capacity);
+		for (const [name, limit] of Object.entries(data.teams ?? {})) result.set(name, limit);
+		return result;
+	};
+	const oldTeams = capacities(baseline),
+		newTeams = capacities(plan);
+	const hoursLabel = (value) => (value === undefined ? '—' : value + 'h');
+	const settings = [...new Set([...oldTeams.keys(), ...newTeams.keys()])]
+		.map((name) => {
+			const a = oldTeams.get(name),
+				b = newTeams.get(name);
+			return a === b ? '' : pair(name + ' capacity', hoursLabel(a), hoursLabel(b));
+		})
+		.join('');
+	const limit = Math.max(1, oldHours, newHours);
+	return `<div class="comparison">
+ <div class="difference"><div><span>Scheduled hours</span><strong>${delta > 0 ? '+' : ''}${delta}h</strong></div>
+ <div class="hour-pair">${[
+		['Baseline', oldHours],
+		['Current', newHours]
+ ]
+		.map(
+			([label, value]) =>
+				`<div>${label}<i><b style="width:${(100 * value) / limit}%"></b></i><strong>${value}h</strong></div>`
+		)
+		.join('')}</div></div>
+ <div class="compare-title"><h2>${rows.length} feature${rows.length === 1 ? '' : 's'} changed</h2>${back}</div>
+ <p>${esc(baseline.name)} · Baseline &nbsp; / &nbsp; ${esc(plan.name)} · Current</p>
+ ${settings ? '<article class="compare-row"><h3>Team hours per quarter</h3>' + settings + '</article>' : ''}
+ ${rows.join('') || '<p>Change a feature on the board to see it here. The baseline lasts until you reload.</p>'}</div>`;
 }
 function content() {
 	const fs = plan.features;
@@ -345,34 +447,7 @@ function content() {
 			)
 			.join('');
 	if (view === 'Progress') return analytics(fs);
-	if (view === 'Compare') {
-		if (!baseline)
-			return '<p>Capture a baseline, then change your roadmap to see the differences here.</p>';
-		return (
-			`<h2>${esc(baseline.name)} → ${esc(plan.name)}</h2><p>Scheduled hours · ${hours(baseline.features.filter(period))} → ${hours(fs.filter(period))}</p>` +
-			[...new Set([...baseline.features, ...fs].map((f) => f.id))]
-				.map((id) =>
-					[baseline, plan]
-						.map((p) => {
-							const f = p.features.find((x) => x.id === id);
-							return f
-								? esc(
-										[
-											f.title,
-											team(f),
-											f.dueDate || 'Backlog',
-											f.estimatedHours + 'h',
-											f.status
-										].join(' · ')
-									)
-								: '—';
-						})
-						.join(' → ')
-				)
-				.map((s) => '<p class=row>' + s + '</p>')
-				.join('')
-		);
-	}
+	if (view === 'Compare') return comparePlans();
 	const score = (f) => rank(f, plan.weight ?? 60)[Number(weighted)];
 	return `<h2>Ranked by score</h2>${btn(weighted ? 'Use RICE' : 'Use weighted score', () => {
 		weighted = !weighted;
