@@ -367,7 +367,7 @@ function comparePlans() {
 		['Priority', (f) => f.priority],
 		['Category', (f) => f.category],
 		['Description', (f) => f.description || '—'],
-		['Dependency', (f, map) => map.get(f.depends)?.title || 'None'],
+		['Dependency', (f) => f.depends],
 		['Reach', (f) => f.reach ?? 100],
 		['Confidence', (f) => (f.confidence ?? 80) + '%'],
 		['Impact', (f) => f.matrix?.impact ?? '—'],
@@ -384,7 +384,17 @@ function comparePlans() {
 				const a = old ? read(old, before) : '—',
 					b = current ? read(current, after) : '—';
 				if ((!old || !current) && !['Due', 'Team', 'Estimate'].includes(key)) return '';
-				return a === b ? '' : pair(key, a, b);
+				if (a === b) return '';
+				if (key === 'Dependency') {
+					const left = before.get(a)?.title ?? 'None',
+						right = after.get(b)?.title ?? 'None';
+					return pair(
+						key,
+						left === right && a ? left + ' · ' + a : left,
+						left === right && b ? right + ' · ' + b : right
+					);
+				}
+				return pair(key, a, b);
 			})
 			.join('');
 		if (!detail) continue;
@@ -393,20 +403,20 @@ function comparePlans() {
 			`<article class="compare-row"><h3><span data-kind="${kind}">${kind}</span>${esc((current || old).title)}</h3>${detail}</article>`
 		);
 	}
-	const capacity = (data, name) =>
-		Object.hasOwn(data.teams ?? {}, name) ? data.teams[name] : data.capacity;
-	const teamNames = new Set([
-		'Core',
-		...Object.keys(baseline.teams ?? {}),
-		...Object.keys(plan.teams ?? {}),
-		...baseline.features.map(team),
-		...plan.features.map(team)
-	]);
-	const settings = [...teamNames]
+	const capacities = (data) => {
+		const result = new Map([['Core', data.capacity]]);
+		for (const f of data.features) result.set(team(f), data.capacity);
+		for (const [name, limit] of Object.entries(data.teams ?? {})) result.set(name, limit);
+		return result;
+	};
+	const oldTeams = capacities(baseline),
+		newTeams = capacities(plan);
+	const hoursLabel = (value) => (value === undefined ? '—' : value + 'h');
+	const settings = [...new Set([...oldTeams.keys(), ...newTeams.keys()])]
 		.map((name) => {
-			const a = capacity(baseline, name),
-				b = capacity(plan, name);
-			return a === b ? '' : pair(name + ' capacity', a + 'h', b + 'h');
+			const a = oldTeams.get(name),
+				b = newTeams.get(name);
+			return a === b ? '' : pair(name + ' capacity', hoursLabel(a), hoursLabel(b));
 		})
 		.join('');
 	const limit = Math.max(1, oldHours, newHours);

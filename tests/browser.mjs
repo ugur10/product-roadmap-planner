@@ -57,6 +57,44 @@ async function openPage(width) {
 }
 try {
 	await mkdir('docs', { recursive: true });
+	// A renamed prerequisite is one change. Two prerequisites can share a title.
+	const comparison = await openPage(1230);
+	await comparison.evaluate((k) => {
+		const stored = JSON.parse(localStorage.getItem(k));
+		stored.features = stored.features.slice(0, 3);
+		const [a, b, c] = stored.features;
+		a.title = b.title = 'Duplicate';
+		c.title = 'Client';
+		c.depends = a.id;
+		localStorage.setItem(k, JSON.stringify(stored));
+	}, key);
+	await comparison.reload();
+	const action = (name) => by(comparison, name).click();
+	await action('Capture baseline');
+	await action('Edit plan settings');
+	await comparison.getByLabel('Add team').fill('Field');
+	await action('Save settings');
+	const teamChange = comparison.locator('.pair-change').filter({ hasText: 'Field capacity' });
+	assert.equal(await teamChange.count(), 1);
+	assert.equal(await teamChange.locator('s').innerText(), '—');
+	await action('Roadmap');
+	await action('Edit Client');
+	await comparison.getByLabel('Depends on').selectOption({ index: 2 });
+	await action('Save changes');
+	await action('Compare');
+	const link = comparison.locator('.pair-change').filter({ hasText: 'Dependency' });
+	assert.equal(await link.count(), 1);
+	assert.notEqual(await link.locator('s').innerText(), await link.locator('strong').innerText());
+	await action('Replace baseline');
+	await action('Roadmap');
+	await by(comparison, 'Edit Duplicate').last().click();
+	await comparison.getByLabel('Title', { exact: true }).fill('Renamed');
+	await action('Save changes');
+	await action('Compare');
+	assert.equal(await link.count(), 0);
+	assert.equal(await comparison.locator('.compare-row').count(), 1);
+	await comparison.context().close();
+
 	const fractional = await openPage(340);
 	await fractional.emulateMedia({ reducedMotion: 'reduce' });
 	await fractional.evaluate((k) => {
