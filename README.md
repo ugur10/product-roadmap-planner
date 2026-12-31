@@ -2,14 +2,14 @@
 
 Move features between quarters and see how much time each team has left.
 
-**[Plan a quarter →](https://ugur10.github.io/product-roadmap-planner/)** · [Offline ZIP](https://github.com/ugur10/product-roadmap-planner/releases/download/offline-2.4.0/Product-Roadmap-Planner.zip)
+**[Plan a quarter →](https://ugur10.github.io/product-roadmap-planner/)** · [Offline ZIP](https://github.com/ugur10/product-roadmap-planner/releases/download/offline-2.5.0/Product-Roadmap-Planner.zip)
 
 [![Dragging Export captions over a full quarter, dropping it where 20 hours will remain, then undoing the move](docs/demo.gif)](https://ugur10.github.io/product-roadmap-planner/)
 
 <details>
 <summary>Usage and local setup</summary>
 
-Focus a card and press **Shift + ←** or **Shift + →**. Score features in **Priorities** and compare the plan with a saved baseline. Plans stay in this browser. Use **File → Download backup** to move one between devices.
+Use **Review schedule** to trace dependencies and move planned work into a free quarter. Focus a card and press **Shift + ←** or **Shift + →**. Score features in **Priorities** and compare the plan with a saved baseline. Plans stay in this browser. Use **File → Download backup** to move one between devices.
 
 [Workload](docs/workload.png) · [Mobile](docs/mobile.png)
 

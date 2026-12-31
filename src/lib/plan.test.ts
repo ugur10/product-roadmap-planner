@@ -124,3 +124,19 @@ it('scores reach per hour and rejects cycles', () => {
 		readPlan(JSON.stringify({ ...example, features: [{ ...item, depends: item.id }] }))
 	).toThrow();
 });
+
+it('proposes a free quarter between prerequisite and dependent without mutating the plan', async () => {
+ const {suggestMoves}=await import('./plan');
+ const q=quarter('2027-01-01');
+ const work=(id:string, offset:number):typeof item=>({...item,id,dueDate:quarterEnd(q+offset),estimatedHours:10,status:'planning'});
+ const plan={...blankPlan(),capacity:10,features:[work('first',0),{...work('move',0),depends:'first'},work('busy',1),{...work('last',3),depends:'move'}]};
+ const before=JSON.stringify(plan);
+ const options=suggestMoves(plan,q);
+ expect(options.find(r=>r.id==='move')?.to).toBe(q+2);
+ expect(options.some(r=>r.id==='first')).toBe(false);
+ expect(JSON.stringify(plan)).toBe(before);
+ plan.features[3].dueDate=quarterEnd(q+2);
+ expect(suggestMoves(plan,q).some(r=>r.id==='move')).toBe(false);
+ plan.features[1].status='in_progress';
+ expect(suggestMoves(plan,q)).toHaveLength(0);
+});

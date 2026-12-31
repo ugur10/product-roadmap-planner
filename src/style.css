@@ -1309,3 +1309,17 @@ form p {
 		}
 	}
 }
+
+.review-link{display:flex;justify-content:flex-end;margin:0 0 10px}
+.review-link button{color:#5442ae;background:#eeeafe;border:0;border-radius:9px;font-weight:600}
+.sequence{grid-column:1/-1;min-width:0;overflow-wrap:anywhere;line-height:1.45;font-size:14px}
+.sequence h3{margin:10px 0}
+.chain,.move-preview{display:grid;gap:8px;align-items:center;background:#f1effc;padding:14px;border-radius:12px;margin:12px 0;color:#362664}
+.chain{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.chain.check{background:#ffecdc;color:#7d3c15}
+.chain small,.move-preview small{display:block;color:inherit;font-size:12px}
+.chain>small{grid-column:1/-1;font-weight:bold}
+.move-preview progress{width:100%;height:9px;accent-color:#765ce0}
+.move-preview button{justify-self:start;background:#5142a4;color:white;border:0;border-radius:7px}
+.move-preview button:hover{background:#3e3088}
+@media print{.review-link{display:none}}
