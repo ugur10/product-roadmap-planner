@@ -20,3 +20,5 @@ Check with `npm run check` and `npm run test:run`. Run `npm run build` to create
 For offline use, extract the ZIP and open the HTML file. The hosted and offline editions store data separately.
 
 </details>
+
+[MIT License](LICENSE) · [Font notices](src/type.css)
