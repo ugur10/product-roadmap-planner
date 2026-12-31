@@ -354,3 +354,42 @@ export function rank(f: Feature, weight: number) {
 		(weight * impact + (100 - weight) * (6 - effort)) / 100
 	];
 }
+
+// Suggest one move at a time. Recalculate capacity after each accepted move.
+export function suggestMoves(plan: Plan, now: number) {
+ const team = (f: Feature) => f.team ?? 'Core';
+ const period = (f: Feature) => f.dueDate ? quarter(f.dueDate) : 0;
+ const rows = plan.features;
+ const loads = new Map<string, Map<number,number>>();
+ const byId = new Map(rows.map(f=>[f.id,f]));
+ const next = new Map<string, number>();
+ for (const f of rows) {
+  const q = period(f);
+  if (!q || f.status === 'completed') continue;
+  if (f.depends) next.set(f.depends,Math.min(q,next.get(f.depends) ?? Infinity));
+  const load = loads.get(team(f)) ?? new Map<number,number>();
+  load.set(q,(load.get(q) ?? 0)+f.estimatedHours);
+  loads.set(team(f),load);
+ }
+ const round = (n:number)=>Number(n.toPrecision(14));
+ const moves = [];
+ for (const f of rows) {
+  const from=period(f);
+  if (!from || f.status!=='planning') continue;
+  const t=team(f);
+  const limit=round(Object.hasOwn(plan.teams ?? {},t) ? plan.teams![t] : plan.capacity);
+  const load=loads.get(t)!;
+  const excess=round((load.get(from) ?? 0)-f.estimatedHours)-limit;
+  const pre=f.depends ? byId.get(f.depends) : undefined;
+  const bound=pre && pre.status!=='completed' ? period(pre) : -1;
+  if (!bound || (round(load.get(from) ?? 0)<=limit && from>bound)) continue;
+  const start=Math.max(now,from+1,bound+1);
+  for(let q=start; q<Math.min(now+8,40000,next.get(f.id) ?? Infinity);q++){
+   const used=round((load.get(q) ?? 0)+f.estimatedHours);
+   if(used>limit) continue;
+   moves.push({id:f.id,from,to:q,used,limit,remaining:Math.max(0,round(excess))});
+   break;
+  }
+ }
+ return moves.sort((a,b)=>a.remaining-b.remaining || a.to-b.to);
+}
