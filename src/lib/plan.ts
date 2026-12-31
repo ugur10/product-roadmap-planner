@@ -379,7 +379,7 @@ export function suggestMoves(plan: Plan, now: number) {
   const t=team(f);
   const limit=round(Object.hasOwn(plan.teams ?? {},t) ? plan.teams![t] : plan.capacity);
   const load=loads.get(t)!;
-  const excess=round((load.get(from) ?? 0)-limit);
+  const excess=round((load.get(from) ?? 0)-f.estimatedHours)-limit;
   const pre=f.depends ? byId.get(f.depends) : undefined;
   const bound=pre && pre.status!=='completed' ? period(pre) : -1;
   if (!bound || (round(load.get(from) ?? 0)<=limit && from>bound)) continue;
@@ -387,7 +387,7 @@ export function suggestMoves(plan: Plan, now: number) {
   for(let q=start; q<Math.min(now+8,40000,next.get(f.id) ?? Infinity);q++){
    const used=round((load.get(q) ?? 0)+f.estimatedHours);
    if(used>limit) continue;
-   moves.push({id:f.id,from,to:q,used,limit,remaining:Math.max(0,round(excess-f.estimatedHours))});
+   moves.push({id:f.id,from,to:q,used,limit,remaining:Math.max(0,round(excess))});
    break;
   }
  }

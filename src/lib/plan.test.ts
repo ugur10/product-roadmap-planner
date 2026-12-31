@@ -140,3 +140,10 @@ it('proposes a free quarter between prerequisite and dependent without mutating 
  plan.features[1].status='in_progress';
  expect(suggestMoves(plan,q)).toHaveLength(0);
 });
+
+it('shows no residual overload after moving fractional hours', async () => {
+ const {suggestMoves}=await import('./plan');
+ const q=quarter('2027-01-01');
+ const plan={...blankPlan(),features:[{...item,id:'a',estimatedHours:80,dueDate:quarterEnd(q)}, {...item,status:'planning' as const,id:'b',estimatedHours:0.4,dueDate:quarterEnd(q)}]};
+ expect(suggestMoves(plan,q)[0].remaining).toEqual(0);
+});

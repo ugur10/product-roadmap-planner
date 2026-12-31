@@ -321,7 +321,10 @@ function sequence() {
   return `<div class=move-preview><b>${esc(f.title)} · ${f.estimatedHours}h</b><span>${date(m.from)} → ${date(m.to)}</span>
     <small>${esc(team(f))} · ${m.used} / ${m.limit}h after move${m.remaining?' · '+m.remaining+'h still over in original quarter':''}</small>
     <progress value="${m.used}" max="${m.limit}" aria-label="Team load after move"></progress>
-    ${btn('Move to '+date(m.to),()=>update(f,{dueDate:quarterEnd(m.to)}))}</div>`
+    ${btn('Move to '+date(m.to),()=>{
+      update(f,{dueDate:quarterEnd(m.to)});
+      main.querySelector('[data-card="' + CSS.escape(f.id) + '"]')?.focus();
+    },'aria-label="Move '+esc(f.title)+' to '+date(m.to)+'"')}</div>`
  }).join('');
  modal('Schedule review',`<div class=sequence><h3>Suggested moves</h3>
  <div>Planning work only. Check the next eight quarters, leaving a quarter boundary between linked features. Each option stands alone. Undo restores the prior plan.</div>
@@ -343,8 +346,9 @@ function board() {
 								h = hours(work),
 								limit = roundHours(cap(t));
 							if (h > limit && !tip) {
-								const move = work.sort((a, b) => b.estimatedHours - a.estimatedHours)[0];
-								tip = `<aside class=suggestion>${icon('warning')}<span><strong>${esc(t)}</strong> is ${roundHours(h - limit)}h over capacity in Q${(q % 4) + 1} ${Math.floor(q / 4)}</span> ${btn('Move ' + move.title + ' to backlog', () => update(move, { dueDate: undefined }))}</aside>`;
+								const move = work.filter(f => f.status === 'planning' &&
+                                    !plan.features.some(x => x.depends === f.id && period(x) && x.status !== 'completed')).sort((a, b) => b.estimatedHours - a.estimatedHours)[0];
+								tip = `<aside class=suggestion>${icon('warning')}<span><strong>${esc(t)}</strong> is ${roundHours(h - limit)}h over capacity in Q${(q % 4) + 1} ${Math.floor(q / 4)}</span> ${move ? btn('Move ' + move.title + ' to backlog', () => update(move, { dueDate: undefined })) : btn('Review dependencies', sequence)}</aside>`;
 							}
 							return `<div class="load ${h > limit ? 'excess' : ''}" data-load="${h}" data-team="${esc(t)}"><span>${esc(t)}</span><output>${h} / ${limit}h</output><progress aria-label="${esc(t)} hours used" max="${limit}" value="${h}"></progress><span class="balance">${h > limit ? roundHours(h - limit) + 'h over' : roundHours(limit - h) + 'h free'}</span></div>`;
 						})
